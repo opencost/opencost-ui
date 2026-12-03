@@ -26,6 +26,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write # for keyless cosign signing
     steps:
       - name: Get Version From Tag
         id: tag
@@ -98,3 +99,12 @@ jobs:
         run: |
           crane copy "${{ steps.tags.outputs.IMAGE_TAG_UI }}" "${{ steps.tags.outputs.IMAGE_TAG_UI_LATEST }}"
           crane copy "${{ steps.tags.outputs.IMAGE_TAG_UI }}" "${{ steps.tags.outputs.IMAGE_TAG_UI_VERSION }}"
+
+      - name: Sign image and attest SLSA provenance
+        # Only sign tag-triggered releases: a workflow_dispatch run has a branch
+        # ref, so its certificate identity would not match refs/tags/vX.Y.Z.
+        if: github.event_name == 'push'
+        uses: ./.github/actions/sign-image
+        with:
+          image: ${{ steps.tags.outputs.IMAGE_TAG_UI_VERSION }}
+          workflow-path: .github/workflows/build-and-publish-release.yml

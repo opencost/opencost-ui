@@ -21,6 +21,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write # for keyless cosign signing
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v7
@@ -55,3 +56,9 @@ jobs:
           NEW_TAG="${REPO}:develop-latest"
           echo "Copying ${{ steps.tags.outputs.IMAGE_TAG }} to ${NEW_TAG}"
           crane copy "${{ steps.tags.outputs.IMAGE_TAG }}" "${NEW_TAG}"
+
+      - name: Sign image and attest SLSA provenance
+        uses: ./.github/actions/sign-image
+        with:
+          image: ${{ steps.tags.outputs.IMAGE_TAG }}
+          workflow-path: .github/workflows/build-and-publish-develop.yml

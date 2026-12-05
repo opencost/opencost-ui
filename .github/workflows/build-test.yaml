@@ -42,3 +42,7 @@ jobs:
         working-directory: ./
         run: |
           just build-local
+
+      - name: Unit tests
+        working-directory: ./
+        run: npm test

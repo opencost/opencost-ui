@@ -70,8 +70,22 @@ const headers = [
   { key: "ramCost", header: "RAM", isSortable: true },
   { key: "pvCost", header: "PV", isSortable: true },
   { key: "totalEfficiency", header: "Efficiency", isSortable: true },
+  { key: "gpuEfficiency", header: "GPU efficiency", isSortable: true },
   { key: "totalCost", header: "Total cost", isSortable: true },
 ];
+
+const noGPUUsageTitle =
+  "No GPU usage data. Install the NVIDIA DCGM exporter to measure GPU usage.";
+
+function formatGPUEfficiency(row: {
+  name?: unknown;
+  gpuEfficiency?: unknown;
+}): string {
+  if (String(row.name).indexOf("__idle__") >= 0) return "—";
+  const eff = row.gpuEfficiency;
+  if (typeof eff !== "number") return "—";
+  return `${round(eff * 100, 1)}%`;
+}
 
 export interface CostAllocationTableProps {
   title?: string;
@@ -180,9 +194,22 @@ export default function CostAllocationTable({
     return cumulative ? cumulativeToTotals(cumulative) : {};
   }, [filteredAllocationData, aggregateBy]);
 
+  // The GPU efficiency column is only shown when some row has GPU cost.
+  const showGPUEfficiency = useMemo(
+    () => cumulativeData.some((r) => (r.gpuCost ?? 0) > 0),
+    [cumulativeData],
+  );
+  const visibleHeaders = showGPUEfficiency
+    ? headers
+    : headers.filter((h) => h.key !== "gpuEfficiency");
+
   const sortedRows = useMemo(() => {
     const sorted = sortBy(cumulativeData, (r) => {
       const v = get(r, sortConfig.key);
+      // Rows without GPU usage data sort below 0%.
+      if (sortConfig.key === "gpuEfficiency" && typeof v !== "number") {
+        return -1;
+      }
       return typeof v === "number" ? v : (v ?? "");
     });
     return sortConfig.direction === "desc" ? reverse(sorted) : sorted;
@@ -347,6 +374,7 @@ export default function CostAllocationTable({
       ramCost: toCurrency(row.ramCost ?? 0, currency),
       pvCost: toCurrency(row.pvCost ?? 0, currency),
       totalEfficiency: formatEfficiency(row),
+      gpuEfficiency: formatGPUEfficiency(row),
       totalCost: toCurrency(row.totalCost ?? 0, currency),
       canDrilldown,
     };
@@ -452,7 +480,7 @@ export default function CostAllocationTable({
         <Table size="md" useZebraStyles>
           <TableHead>
             <TableRow>
-              {headers.map((header: any) => (
+              {visibleHeaders.map((header: any) => (
                 <TableHeader
                   key={header.key}
                   isSortable={header.isSortable}
@@ -498,6 +526,18 @@ export default function CostAllocationTable({
                 {toCurrency(totalData.pvCost ?? 0, currency)}
               </TableCell>
               <TableCell className="v2-table-numeric">{formatTotalsEfficiency()}</TableCell>
+              {showGPUEfficiency && (
+                <TableCell
+                  className="v2-table-numeric"
+                  title={
+                    typeof totalData.gpuEfficiency === "number"
+                      ? undefined
+                      : noGPUUsageTitle
+                  }
+                >
+                  {formatGPUEfficiency(totalData)}
+                </TableCell>
+              )}
               <TableCell className="v2-table-numeric">
                 {toCurrency(totalData.totalCost ?? 0, currency)}
               </TableCell>
@@ -514,6 +554,19 @@ export default function CostAllocationTable({
                 <TableCell className="v2-table-numeric">{row.ramCost}</TableCell>
                 <TableCell className="v2-table-numeric">{row.pvCost}</TableCell>
                 <TableCell className="v2-table-numeric">{row.totalEfficiency}</TableCell>
+                {showGPUEfficiency && (
+                  <TableCell
+                    className="v2-table-numeric"
+                    title={
+                      typeof row._raw.gpuEfficiency === "number" ||
+                      String(row._raw.name).includes("__idle__")
+                        ? undefined
+                        : noGPUUsageTitle
+                    }
+                  >
+                    {row.gpuEfficiency}
+                  </TableCell>
+                )}
                 <TableCell className="v2-table-numeric">{row.totalCost}</TableCell>
               </TableRow>
             ))}

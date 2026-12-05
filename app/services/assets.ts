@@ -1,5 +1,10 @@
 import client from "./api-client";
-import { parseAssetsResponse, type Asset } from "~/lib/assets-api";
+import {
+  parseAssetsResponse,
+  parseCarbonResponse,
+  type Asset,
+  type CarbonByAsset,
+} from "~/lib/assets-api";
 import { parseFilters } from "~/lib/legacy-util";
 
 const CACHE_TTL_MS = 30_000;
@@ -85,8 +90,30 @@ class AssetsService {
       params.filter = parseFilters(filters);
     }
 
-    const resp = await client.get("/assets", { params });
-    return parseAssetsResponse(resp.data);
+    const [resp, carbon] = await Promise.all([
+      client.get("/assets", { params }),
+      this._fetchCarbon(win, params.filter),
+    ]);
+    return parseAssetsResponse(resp.data, carbon);
+  }
+
+  /**
+   * Fetches carbon estimates for the same window and filter. `/assets/carbon`
+   * only exists when OpenCost runs with CARBON_ESTIMATES_ENABLED=true, so any
+   * failure means "no carbon data" rather than an error for the assets.
+   */
+  private async _fetchCarbon(
+    win: string,
+    filter: string | undefined,
+  ): Promise<CarbonByAsset | null> {
+    try {
+      const resp = await client.get("/assets/carbon", {
+        params: { window: win, filter },
+      });
+      return parseCarbonResponse(resp.data);
+    } catch {
+      return null;
+    }
   }
 }
 

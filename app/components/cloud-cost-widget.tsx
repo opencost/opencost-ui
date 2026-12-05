@@ -340,6 +340,9 @@ export default function CloudCostWidget({
         left: {
           mapsTo: "value",
           scaleType: ScaleTypes.LINEAR,
+          // Scale the y-axis to the stacked totals, not the largest single
+          // segment, so stacks stay inside the chart.
+          stacked: true,
           ticks: {
             formatter: (v: number | Date) =>
               toCurrency(typeof v === "number" ? v : v.getTime(), currency),

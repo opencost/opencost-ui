@@ -30,14 +30,20 @@ function gpuUsageHrs(
 
 // gpuEfficiency follows the backend's Allocation.GPUEfficiency: usage over
 // request; with no request, 100% if there is usage and cost, otherwise 0%.
+// costWithAdjustment is gpuCost plus gpuCostAdjustment, as in GPUTotalCost.
 export function gpuEfficiency(
   gpuReqHrs: number,
   gpuUseHrs: number,
-  gpuCost: number,
+  costWithAdjustment: number,
 ): number {
   if (gpuReqHrs > 0 && gpuUseHrs > 0) return gpuUseHrs / gpuReqHrs;
-  if (gpuUseHrs === 0 || gpuCost === 0) return 0;
+  if (gpuUseHrs === 0 || costWithAdjustment === 0) return 0;
   return 1;
+}
+
+// gpuTotalCost is the GPU cost including adjustments.
+function gpuTotalCost(row: unknown): number {
+  return get(row, "gpuCost", 0) + get(row, "gpuCostAdjustment", 0);
 }
 
 // addGPUUsage accumulates GPU usage onto a cumulative row. Request is only
@@ -89,6 +95,7 @@ export function rangeToCumulative(
           cpuEfficiency: get(alloc, "cpuEfficiency", 0),
           ramEfficiency: get(alloc, "ramEfficiency", 0),
           totalEfficiency: get(alloc, "totalEfficiency", 0),
+          gpuCostAdjustment: get(alloc, "gpuCostAdjustment", 0),
           gpuHours: get(alloc, "gpuHours", 0),
           gpuReqHrs: 0,
           gpuUseHrs: 0,
@@ -99,6 +106,11 @@ export function rangeToCumulative(
         const hrs = get(alloc, "minutes", 0) / 60.0;
         result[alloc.name].cpuCost += get(alloc, "cpuCost", 0);
         result[alloc.name].gpuCost += get(alloc, "gpuCost", 0);
+        result[alloc.name].gpuCostAdjustment += get(
+          alloc,
+          "gpuCostAdjustment",
+          0,
+        );
         result[alloc.name].gpuHours += get(alloc, "gpuHours", 0);
         addGPUUsage(result[alloc.name], alloc, hrs);
         result[alloc.name].ramCost += get(alloc, "ramCost", 0);
@@ -147,7 +159,7 @@ export function rangeToCumulative(
   // as unknown rather than 0%.
   forEach(result, (alloc) => {
     alloc.gpuEfficiency = alloc.hasGPUUsage
-      ? gpuEfficiency(alloc.gpuReqHrs, alloc.gpuUseHrs, alloc.gpuCost)
+      ? gpuEfficiency(alloc.gpuReqHrs, alloc.gpuUseHrs, gpuTotalCost(alloc))
       : null;
   });
 
@@ -180,7 +192,7 @@ export function cumulativeToTotals(allocationSet: Record<string, any>) {
     ramCost = 0,
     gpuReqHrs = 0,
     gpuUseHrs = 0,
-    gpuCost = 0,
+    gpuCostWithAdj = 0,
     hasGPUUsage = false;
 
   forEach(allocationSet, (alloc, name) => {
@@ -189,7 +201,7 @@ export function cumulativeToTotals(allocationSet: Record<string, any>) {
         hasGPUUsage = true;
         gpuReqHrs += get(alloc, "gpuReqHrs", 0);
         gpuUseHrs += get(alloc, "gpuUseHrs", 0);
-        gpuCost += get(alloc, "gpuCost", 0);
+        gpuCostWithAdj += gpuTotalCost(alloc);
       }
       totals.gpuHours += get(alloc, "gpuHours", 0);
       cpuReqCoreHrs += get(alloc, "cpuReqCoreHrs", 0.0);
@@ -222,7 +234,7 @@ export function cumulativeToTotals(allocationSet: Record<string, any>) {
   }
 
   if (hasGPUUsage) {
-    totals.gpuEfficiency = gpuEfficiency(gpuReqHrs, gpuUseHrs, gpuCost);
+    totals.gpuEfficiency = gpuEfficiency(gpuReqHrs, gpuUseHrs, gpuCostWithAdj);
   }
 
   totals.cpuReqCoreHrs = cpuReqCoreHrs;

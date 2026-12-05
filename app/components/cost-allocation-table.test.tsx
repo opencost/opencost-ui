@@ -64,11 +64,58 @@ describe("CostAllocationTable GPU efficiency", () => {
     expect(screen.getByText("GPU efficiency")).toBeTruthy();
     expect(cellFor("team-a", "GPU efficiency").textContent).toBe("25%");
 
-    const noData = cellFor("team-b", "GPU efficiency");
-    expect(noData.textContent).toBe("—");
-    expect(noData.getAttribute("title")).toMatch(/DCGM exporter/);
+    // The dash is a focusable button described by the tooltip text.
+    const trigger = within(cellFor("team-b", "GPU efficiency")).getByRole(
+      "button",
+      { name: "No GPU usage data" },
+    );
+    expect(trigger.textContent).toBe("—");
+    const descId = trigger.getAttribute("aria-describedby");
+    expect(descId).toBeTruthy();
+    expect(document.getElementById(descId!)?.textContent).toMatch(
+      /DCGM exporter/,
+    );
 
     // Totals only count team-a, which has usage data.
     expect(cellFor("Totals", "GPU efficiency").textContent).toBe("25%");
+  });
+
+  it("falls back to sorting by total cost when the GPU column is hidden", async () => {
+    fetchAllocation.mockResolvedValue({
+      data: [
+        {
+          "team-a": alloc("team-a", {
+            gpuCost: 10,
+            totalCost: 12,
+            gpuAllocation: { gpuRequestAverage: 1, gpuUsageAverage: 1 },
+          }),
+        },
+      ],
+    });
+    const { rerender } = render(
+      <CostAllocationTable window="1d" aggregateBy="namespace" />,
+    );
+    await screen.findByText("team-a");
+    screen.getByText("GPU efficiency").closest("button")!.click();
+
+    // A new window without GPU cost hides the GPU column.
+    fetchAllocation.mockResolvedValue({
+      data: [
+        {
+          cheap: alloc("cheap", { totalCost: 1 }),
+          pricey: alloc("pricey", { totalCost: 50 }),
+          mid: alloc("mid", { totalCost: 10 }),
+        },
+      ],
+    });
+    rerender(<CostAllocationTable window="2d" aggregateBy="namespace" />);
+    await screen.findByText("pricey");
+
+    expect(screen.queryByText("GPU efficiency")).toBeNull();
+    const names = screen
+      .getAllByRole("row")
+      .slice(2) // header and totals rows
+      .map((r) => within(r).getAllByRole("cell")[0].textContent);
+    expect(names).toEqual(["pricey", "mid", "cheap"]);
   });
 });

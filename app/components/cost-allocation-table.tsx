@@ -9,6 +9,7 @@ import {
   TableBody,
   TableCell,
   Pagination,
+  Tooltip,
 } from "@carbon/react";
 import { Close } from "@carbon/icons-react";
 import { get, round, toArray, sortBy, reverse } from "lodash";
@@ -74,17 +75,46 @@ const headers = [
   { key: "totalCost", header: "Total cost", isSortable: true },
 ];
 
-const noGPUUsageTitle =
+const noGPUUsageDescription =
   "No GPU usage data. Install the NVIDIA DCGM exporter to measure GPU usage.";
 
-function formatGPUEfficiency(row: {
+interface GPUEfficiencyRow {
   name?: unknown;
   gpuEfficiency?: unknown;
-}): string {
+}
+
+function formatGPUEfficiency(row: GPUEfficiencyRow): string {
   if (String(row.name).indexOf("__idle__") >= 0) return "—";
   const eff = row.gpuEfficiency;
   if (typeof eff !== "number") return "—";
   return `${round(eff * 100, 1)}%`;
+}
+
+// GPUEfficiencyCell shows GPU efficiency. Without usage data it shows a dash
+// with a tooltip that keyboard and screen reader users can reach.
+function GPUEfficiencyCell({ row }: { row: GPUEfficiencyRow }) {
+  const isIdle = String(row.name).includes("__idle__");
+  if (isIdle || typeof row.gpuEfficiency === "number") {
+    return (
+      <TableCell className="v2-table-numeric">
+        {formatGPUEfficiency(row)}
+      </TableCell>
+    );
+  }
+  return (
+    <TableCell className="v2-table-numeric">
+      <Tooltip description={noGPUUsageDescription} align="left">
+        <button
+          type="button"
+          aria-label="No GPU usage data"
+          className="bg-transparent border-none p-0 cursor-help text-inherit"
+          onClick={(e) => e.stopPropagation()}
+        >
+          —
+        </button>
+      </Tooltip>
+    </TableCell>
+  );
 }
 
 export interface CostAllocationTableProps {
@@ -203,17 +233,27 @@ export default function CostAllocationTable({
     ? headers
     : headers.filter((h) => h.key !== "gpuEfficiency");
 
+  // If the GPU column is hidden while it is the active sort, fall back to
+  // the default total cost sort.
+  const activeSort = useMemo(
+    () =>
+      !showGPUEfficiency && sortConfig.key === "gpuEfficiency"
+        ? { key: "totalCost", direction: "desc" as const }
+        : sortConfig,
+    [showGPUEfficiency, sortConfig],
+  );
+
   const sortedRows = useMemo(() => {
     const sorted = sortBy(cumulativeData, (r) => {
-      const v = get(r, sortConfig.key);
+      const v = get(r, activeSort.key);
       // Rows without GPU usage data sort below 0%.
-      if (sortConfig.key === "gpuEfficiency" && typeof v !== "number") {
+      if (activeSort.key === "gpuEfficiency" && typeof v !== "number") {
         return -1;
       }
       return typeof v === "number" ? v : (v ?? "");
     });
-    return sortConfig.direction === "desc" ? reverse(sorted) : sorted;
-  }, [cumulativeData, sortConfig]);
+    return activeSort.direction === "desc" ? reverse(sorted) : sorted;
+  }, [cumulativeData, activeSort]);
 
   const pageStart = (page - 1) * pageSize;
   const pageRows = sortedRows.slice(pageStart, pageStart + pageSize);
@@ -374,7 +414,6 @@ export default function CostAllocationTable({
       ramCost: toCurrency(row.ramCost ?? 0, currency),
       pvCost: toCurrency(row.pvCost ?? 0, currency),
       totalEfficiency: formatEfficiency(row),
-      gpuEfficiency: formatGPUEfficiency(row),
       totalCost: toCurrency(row.totalCost ?? 0, currency),
       canDrilldown,
     };
@@ -485,18 +524,19 @@ export default function CostAllocationTable({
                   key={header.key}
                   isSortable={header.isSortable}
                   sortDirection={
-                    sortConfig.key === header.key
-                      ? sortConfig.direction === "desc"
+                    activeSort.key === header.key
+                      ? activeSort.direction === "desc"
                         ? "DESC"
                         : "ASC"
                       : "NONE"
                   }
                   onClick={() =>
                     header.isSortable &&
-                    setSortConfig((s) => ({
+                    setSortConfig(() => ({
                       key: header.key,
                       direction:
-                        s.key === header.key && s.direction === "desc"
+                        activeSort.key === header.key &&
+                        activeSort.direction === "desc"
                           ? "asc"
                           : "desc",
                     }))
@@ -526,18 +566,7 @@ export default function CostAllocationTable({
                 {toCurrency(totalData.pvCost ?? 0, currency)}
               </TableCell>
               <TableCell className="v2-table-numeric">{formatTotalsEfficiency()}</TableCell>
-              {showGPUEfficiency && (
-                <TableCell
-                  className="v2-table-numeric"
-                  title={
-                    typeof totalData.gpuEfficiency === "number"
-                      ? undefined
-                      : noGPUUsageTitle
-                  }
-                >
-                  {formatGPUEfficiency(totalData)}
-                </TableCell>
-              )}
+              {showGPUEfficiency && <GPUEfficiencyCell row={totalData} />}
               <TableCell className="v2-table-numeric">
                 {toCurrency(totalData.totalCost ?? 0, currency)}
               </TableCell>
@@ -554,19 +583,7 @@ export default function CostAllocationTable({
                 <TableCell className="v2-table-numeric">{row.ramCost}</TableCell>
                 <TableCell className="v2-table-numeric">{row.pvCost}</TableCell>
                 <TableCell className="v2-table-numeric">{row.totalEfficiency}</TableCell>
-                {showGPUEfficiency && (
-                  <TableCell
-                    className="v2-table-numeric"
-                    title={
-                      typeof row._raw.gpuEfficiency === "number" ||
-                      String(row._raw.name).includes("__idle__")
-                        ? undefined
-                        : noGPUUsageTitle
-                    }
-                  >
-                    {row.gpuEfficiency}
-                  </TableCell>
-                )}
+                {showGPUEfficiency && <GPUEfficiencyCell row={row._raw} />}
                 <TableCell className="v2-table-numeric">{row.totalCost}</TableCell>
               </TableRow>
             ))}

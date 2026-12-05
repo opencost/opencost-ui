@@ -12,16 +12,23 @@ function alloc(
   opts: {
     minutes?: number;
     gpuCost?: number;
+    gpuCostAdjustment?: number;
     gpuHours?: number;
     request?: number | null;
     usage?: number | null;
   } = {},
 ) {
-  const { minutes = 60, gpuCost = 0, gpuHours = 0 } = opts;
+  const {
+    minutes = 60,
+    gpuCost = 0,
+    gpuCostAdjustment = 0,
+    gpuHours = 0,
+  } = opts;
   const a: Record<string, unknown> = {
     name,
     minutes,
     gpuCost,
+    gpuCostAdjustment,
     gpuHours,
     totalCost: gpuCost,
   };
@@ -103,6 +110,24 @@ describe("rangeToCumulative GPU efficiency", () => {
       "namespace",
     )!;
     expect(result.a.gpuEfficiency).toBe(0);
+  });
+
+  it("uses cost including adjustments when there is no request", () => {
+    const opts = { gpuCost: 10, request: 0, usage: 1 };
+    const adjustedToZero = rangeToCumulative(
+      [{ a: alloc("a", { ...opts, gpuCostAdjustment: -10 }) }],
+      "namespace",
+    )!;
+    expect(adjustedToZero.a.gpuEfficiency).toBe(0);
+    // The cost column itself is unchanged.
+    expect(adjustedToZero.a.gpuCost).toBe(10);
+    expect(cumulativeToTotals(adjustedToZero).gpuEfficiency).toBe(0);
+
+    const unadjusted = rangeToCumulative(
+      [{ a: alloc("a", opts) }],
+      "namespace",
+    )!;
+    expect(unadjusted.a.gpuEfficiency).toBe(1);
   });
 
   it("is null for rows without GPUs", () => {

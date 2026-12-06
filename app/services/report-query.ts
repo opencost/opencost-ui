@@ -5,7 +5,7 @@ import CloudCostService from "~/services/cloud-cost";
 import ExternalCostsService from "~/services/external-costs";
 import { parseReportWindowRange } from "~/lib/report-window-range";
 import { parseFilters, rangeToCumulative, toCurrency } from "~/lib/legacy-util";
-import type { Asset } from "~/lib/assets-api";
+import { totalCarbon as sumCarbon, type Asset } from "~/lib/assets-api";
 import type {
   AllocationMeasure,
   AllocationReportQuery,
@@ -69,7 +69,8 @@ export interface InfraAssetsReportResult {
   assets: Asset[];
   totalValue: number;
   totalDisplayValue: string;
-  totalCarbon: number;
+  /** Total kg CO₂e, or null when OpenCost has no carbon estimates. */
+  totalCarbon: number | null;
   typeTotals: Array<{
     type: string;
     count: number;
@@ -500,7 +501,7 @@ export async function runInfraAssetsReport(
   });
 
   const totalValue = assets.reduce((sum, asset) => sum + asset.totalCost, 0);
-  const totalCarbon = assets.reduce((sum, asset) => sum + asset.carbonEmissions, 0);
+  const totalCarbon = sumCarbon(assets);
 
   const typeMap = new Map<string, { count: number; totalCost: number }>();
   assets.forEach((asset) => {

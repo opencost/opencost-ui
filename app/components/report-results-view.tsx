@@ -355,7 +355,9 @@ export default function ReportResultsView({
           </h3>
           <p className="mt-1 text-sm text-[var(--cds-text-secondary)]">
             Total: <span className="font-semibold">{result.totalDisplayValue}</span> · Carbon:{" "}
-            <span className="font-semibold">{result.totalCarbon.toFixed(2)} kg CO2e</span>
+            <span className="font-semibold">
+              {result.totalCarbon === null ? "—" : `${result.totalCarbon.toFixed(2)} kg CO2e`}
+            </span>
           </p>
         </div>
         {query.chartType === "table" ? null : query.chartType === "pie" ? (

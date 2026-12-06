@@ -29,6 +29,22 @@ beforeEach(() => {
 });
 
 describe("AssetsService carbon", () => {
+  it("still returns assets when the carbon request times out", async () => {
+    respond(() =>
+      Promise.reject(
+        Object.assign(new Error("timeout of 30000ms exceeded"), {
+          code: "ECONNABORTED",
+        }),
+      ),
+    );
+    const svc = await loadService();
+
+    const assets = await svc.fetchAssets("7d", "type");
+
+    expect(assets).toHaveLength(1);
+    expect(assets[0].carbonEmissions).toBeNull();
+  });
+
   it("joins /assets/carbon estimates in kg", async () => {
     respond(() =>
       Promise.resolve({
@@ -51,6 +67,9 @@ describe("AssetsService carbon", () => {
       filter: assetsCall?.[1].params.filter,
     });
     expect(carbonCall?.[1].params.filter).toBeTruthy();
+    expect(carbonCall?.[1].timeout).toBeGreaterThan(0);
+    // Only the optional carbon request is bounded.
+    expect(assetsCall?.[1].timeout).toBeUndefined();
   });
 
   it("still returns assets when carbon estimates are disabled (404)", async () => {

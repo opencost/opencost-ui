@@ -9,6 +9,12 @@ import { parseFilters } from "~/lib/legacy-util";
 
 const CACHE_TTL_MS = 30_000;
 
+/**
+ * Carbon estimates are optional, so a slow or stalled `/assets/carbon` must not
+ * hold back the assets. After this long the assets show without carbon.
+ */
+export const CARBON_TIMEOUT_MS = 30_000;
+
 export interface AssetFetchOptions {
   accumulate?: boolean;
   includeIdle?: boolean;
@@ -100,7 +106,8 @@ class AssetsService {
   /**
    * Fetches carbon estimates for the same window and filter. `/assets/carbon`
    * only exists when OpenCost runs with CARBON_ESTIMATES_ENABLED=true, so any
-   * failure means "no carbon data" rather than an error for the assets.
+   * failure, including a timeout, means "no carbon data" rather than an error
+   * for the assets.
    */
   private async _fetchCarbon(
     win: string,
@@ -109,6 +116,7 @@ class AssetsService {
     try {
       const resp = await client.get("/assets/carbon", {
         params: { window: win, filter },
+        timeout: CARBON_TIMEOUT_MS,
       });
       return parseCarbonResponse(resp.data);
     } catch {

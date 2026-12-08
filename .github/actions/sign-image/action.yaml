@@ -19,8 +19,8 @@ inputs:
           Optional ISO-8601 workflow run start time, recorded as
           `runDetails.metadata.startedOn` in the SLSA provenance predicate.
           If empty, the action uses the time at which it began executing.
-          The `github` context has no run start time, so callers normally
-          leave this unset.
+          The `github` context has no run start time, so callers record one
+          in their first step and pass it here.
         required: false
         default: ''
 

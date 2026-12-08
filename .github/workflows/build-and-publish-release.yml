@@ -28,6 +28,10 @@ jobs:
       packages: write
       id-token: write # for keyless cosign signing
     steps:
+      - name: Record build start time
+        id: start
+        run: echo "STARTED_ON=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
+
       - name: Get Version From Tag
         id: tag
         if: github.event_name == 'push'
@@ -95,16 +99,20 @@ jobs:
       - name: Install crane
         uses: imjasonh/setup-crane@v0.7
 
-      - name: Tag and push latest image
-        run: |
-          crane copy "${{ steps.tags.outputs.IMAGE_TAG_UI }}" "${{ steps.tags.outputs.IMAGE_TAG_UI_LATEST }}"
-          crane copy "${{ steps.tags.outputs.IMAGE_TAG_UI }}" "${{ steps.tags.outputs.IMAGE_TAG_UI_VERSION }}"
-
+      # Sign before moving :latest and :X.Y.Z, so a signing failure stops the
+      # job before any public tag points at an unsigned image. The signature
+      # is stored by digest, so it covers the tags copied below.
       - name: Sign image and attest SLSA provenance
         # Only sign tag-triggered releases: a workflow_dispatch run has a branch
         # ref, so its certificate identity would not match refs/tags/vX.Y.Z.
         if: github.event_name == 'push'
         uses: ./.github/actions/sign-image
         with:
-          image: ${{ steps.tags.outputs.IMAGE_TAG_UI_VERSION }}
+          image: ${{ steps.tags.outputs.IMAGE_TAG_UI }}
           workflow-path: .github/workflows/build-and-publish-release.yml
+          run-started-at: ${{ steps.start.outputs.STARTED_ON }}
+
+      - name: Tag and push latest image
+        run: |
+          crane copy "${{ steps.tags.outputs.IMAGE_TAG_UI }}" "${{ steps.tags.outputs.IMAGE_TAG_UI_LATEST }}"
+          crane copy "${{ steps.tags.outputs.IMAGE_TAG_UI }}" "${{ steps.tags.outputs.IMAGE_TAG_UI_VERSION }}"

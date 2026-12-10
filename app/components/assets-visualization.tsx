@@ -15,7 +15,7 @@ import { SwitchableChart } from "./switchable-chart";
 import { ChartTypeToggle, type ChartMode } from "./chart-type-toggle";
 import { Download } from "@carbon/icons-react";
 import "@carbon/charts-react/styles.css";
-import { type Asset } from "~/lib/assets-api";
+import { totalCarbon as sumCarbon, type Asset } from "~/lib/assets-api";
 import AssetsService from "~/services/assets";
 import { useAppTheme } from "~/components/theme-context";
 import {
@@ -116,7 +116,6 @@ export default function AssetsVisualization() {
             type: string;
             count: number;
             totalCost: number;
-            totalCarbon: number;
           }
         >
       >((acc, asset) => {
@@ -125,12 +124,10 @@ export default function AssetsVisualization() {
             type: asset.type,
             count: 0,
             totalCost: 0,
-            totalCarbon: 0,
           };
         }
         acc[asset.type].count += 1;
         acc[asset.type].totalCost += asset.totalCost;
-        acc[asset.type].totalCarbon += asset.carbonEmissions;
         return acc;
       }, {}),
     [assets],
@@ -138,10 +135,7 @@ export default function AssetsVisualization() {
 
   const typeData = Object.values(assetsByType);
   const totalCost = filteredAssets.reduce((sum, a) => sum + a.totalCost, 0);
-  const totalCarbon = filteredAssets.reduce(
-    (sum, a) => sum + a.carbonEmissions,
-    0,
-  );
+  const totalCarbon = sumCarbon(filteredAssets);
   const avgUtilization = useMemo(() => {
     let sum = 0;
     let n = 0;
@@ -240,9 +234,11 @@ export default function AssetsVisualization() {
           <div className="font-semibold text-sm">
             ${asset.totalCost.toFixed(2)}
           </div>
-          <div className="text-xs text-[var(--cds-text-placeholder)]">
-            {asset.carbonEmissions.toFixed(2)} kg CO₂e
-          </div>
+          {asset.carbonEmissions !== null && (
+            <div className="text-xs text-[var(--cds-text-placeholder)]">
+              {asset.carbonEmissions.toFixed(2)} kg CO₂e
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -281,7 +277,7 @@ export default function AssetsVisualization() {
           a.cpuCost.toFixed(4),
           a.ramCost.toFixed(4),
           a.totalCost.toFixed(4),
-          a.carbonEmissions.toFixed(4),
+          a.carbonEmissions === null ? "" : a.carbonEmissions.toFixed(4),
         ].join(","),
       ),
     ].join("\n");
@@ -348,8 +344,14 @@ export default function AssetsVisualization() {
         </div>
         <div className="metric-card">
           <div className="metric-label">Carbon Emissions</div>
-          <div className="metric-value">{totalCarbon.toFixed(2)} kg CO₂e</div>
-          <p className="metric-change text-[var(--cds-text-secondary)]">Environmental impact</p>
+          <div className="metric-value">
+            {totalCarbon === null ? "—" : `${totalCarbon.toFixed(2)} kg CO₂e`}
+          </div>
+          <p className="metric-change text-[var(--cds-text-secondary)]">
+            {totalCarbon === null
+              ? "Set CARBON_ESTIMATES_ENABLED=true in OpenCost to estimate"
+              : "Environmental impact"}
+          </p>
         </div>
         <div className="metric-card">
           <div className="metric-label">Avg Utilization</div>

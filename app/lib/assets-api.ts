@@ -15,7 +15,8 @@ export interface Asset {
   totalCost: number;
   cpuUtilization: number | null;
   ramUtilization: number | null;
-  carbonEmissions: number;
+  /** Estimated kg CO₂e, or null when OpenCost has no carbon estimate. */
+  carbonEmissions: number | null;
   preemptible: boolean;
   lastModified: string;
   bytes?: number;
@@ -58,9 +59,51 @@ function pickDisplayName(
   return propertiesName || "";
 }
 
-export function parseAssetsResponse(response: {
-  data: Record<string, any>;
-}): Asset[] {
+/** Carbon estimates in kg CO₂e, keyed by asset key. */
+export type CarbonByAsset = Record<string, number>;
+
+const KG_PER_TONNE = 1000;
+
+/**
+ * Parses a `/assets/carbon` response, which reports tonnes CO₂e per asset key,
+ * into kg CO₂e per asset key.
+ */
+export function parseCarbonResponse(response: {
+  data?: Record<string, { co2e?: unknown }> | null;
+}): CarbonByAsset {
+  const result: CarbonByAsset = {};
+  for (const [key, row] of Object.entries(response?.data ?? {})) {
+    if (typeof row?.co2e === "number" && Number.isFinite(row.co2e)) {
+      result[key] = row.co2e * KG_PER_TONNE;
+    }
+  }
+  return result;
+}
+
+/**
+ * Sums carbon over assets that have an estimate. Returns null when none do,
+ * so callers can show "no data" instead of 0.
+ */
+export function totalCarbon(assets: Asset[]): number | null {
+  let total: number | null = null;
+  for (const asset of assets) {
+    if (asset.carbonEmissions !== null) {
+      total = (total ?? 0) + asset.carbonEmissions;
+    }
+  }
+  return total;
+}
+
+/**
+ * Parses an `/assets` response. `carbon` holds estimates from `/assets/carbon`,
+ * keyed the same way; assets without one get a null carbonEmissions.
+ */
+export function parseAssetsResponse(
+  response: {
+    data: Record<string, any>;
+  },
+  carbon: CarbonByAsset | null = null,
+): Asset[] {
   return Object.entries(response.data)
     .filter(
       ([, asset]) => asset.totalCost !== undefined && asset.type !== undefined,
@@ -83,7 +126,7 @@ export function parseAssetsResponse(response: {
       const cpuUtilization = utilizationFromBreakdown(asset.cpuBreakdown);
       const ramUtilization = utilizationFromBreakdown(asset.ramBreakdown);
 
-      const carbonEmissions = asset.totalCost * 0.5;
+      const carbonEmissions = carbon?.[key] ?? null;
 
       const region = asset.labels
         ? asset.labels.topology_kubernetes_io_region ||

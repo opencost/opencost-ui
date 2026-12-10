@@ -1,5 +1,66 @@
 import { forEach, get, round } from "lodash";
 
+// GPU fields of an allocation as returned by /allocation.
+interface GPUAllocationFields {
+  gpuAllocation?: {
+    gpuRequestAverage?: number | null;
+    gpuUsageAverage?: number | null;
+  } | null;
+}
+
+// GPU usage accumulated on a rangeToCumulative row.
+interface GPUUsageTotals {
+  hasGPUUsage: boolean;
+  gpuReqHrs: number;
+  gpuUseHrs: number;
+}
+
+// gpuUsageHrs returns the GPU-hours requested and used by an allocation, or
+// null if it has no GPU usage data (for example, the NVIDIA DCGM exporter is
+// not installed).
+function gpuUsageHrs(
+  alloc: GPUAllocationFields | undefined,
+  hrs: number,
+): { req: number; use: number } | null {
+  const use = alloc?.gpuAllocation?.gpuUsageAverage;
+  const req = alloc?.gpuAllocation?.gpuRequestAverage;
+  if (typeof use !== "number" || typeof req !== "number") return null;
+  return { req: req * hrs, use: use * hrs };
+}
+
+// gpuEfficiency follows the backend's Allocation.GPUEfficiency: usage over
+// request; with no request, 100% if there is usage and cost, otherwise 0%.
+// costWithAdjustment is gpuCost plus gpuCostAdjustment, as in GPUTotalCost.
+export function gpuEfficiency(
+  gpuReqHrs: number,
+  gpuUseHrs: number,
+  costWithAdjustment: number,
+): number {
+  if (gpuReqHrs > 0 && gpuUseHrs > 0) return gpuUseHrs / gpuReqHrs;
+  if (gpuUseHrs === 0 || costWithAdjustment === 0) return 0;
+  return 1;
+}
+
+// gpuTotalCost is the GPU cost including adjustments.
+function gpuTotalCost(row: unknown): number {
+  return get(row, "gpuCost", 0) + get(row, "gpuCostAdjustment", 0);
+}
+
+// addGPUUsage accumulates GPU usage onto a cumulative row. Request is only
+// counted for windows that have usage data, so a window without data does
+// not lower the efficiency.
+function addGPUUsage(
+  row: GPUUsageTotals,
+  alloc: GPUAllocationFields | undefined,
+  hrs: number,
+) {
+  const usage = gpuUsageHrs(alloc, hrs);
+  if (usage === null) return;
+  row.hasGPUUsage = true;
+  row.gpuReqHrs += usage.req;
+  row.gpuUseHrs += usage.use;
+}
+
 // rangeToCumulative takes an AllocationSetRange (array of AllocationSet)
 // and accumulates the values into a single AllocationSet (object).
 export function rangeToCumulative(
@@ -34,11 +95,24 @@ export function rangeToCumulative(
           cpuEfficiency: get(alloc, "cpuEfficiency", 0),
           ramEfficiency: get(alloc, "ramEfficiency", 0),
           totalEfficiency: get(alloc, "totalEfficiency", 0),
+          gpuCostAdjustment: get(alloc, "gpuCostAdjustment", 0),
+          gpuHours: get(alloc, "gpuHours", 0),
+          gpuReqHrs: 0,
+          gpuUseHrs: 0,
+          hasGPUUsage: false,
         };
+        addGPUUsage(result[alloc.name], alloc, hrs);
       } else {
         const hrs = get(alloc, "minutes", 0) / 60.0;
         result[alloc.name].cpuCost += get(alloc, "cpuCost", 0);
         result[alloc.name].gpuCost += get(alloc, "gpuCost", 0);
+        result[alloc.name].gpuCostAdjustment += get(
+          alloc,
+          "gpuCostAdjustment",
+          0,
+        );
+        result[alloc.name].gpuHours += get(alloc, "gpuHours", 0);
+        addGPUUsage(result[alloc.name], alloc, hrs);
         result[alloc.name].ramCost += get(alloc, "ramCost", 0);
         result[alloc.name].pvCost += get(alloc, "pvCost", 0);
         result[alloc.name].networkCost += get(alloc, "networkCost", 0);
@@ -81,6 +155,14 @@ export function rangeToCumulative(
     });
   }
 
+  // GPU efficiency is null when there is no usage data, so it can be shown
+  // as unknown rather than 0%.
+  forEach(result, (alloc) => {
+    alloc.gpuEfficiency = alloc.hasGPUUsage
+      ? gpuEfficiency(alloc.gpuReqHrs, alloc.gpuUseHrs, gpuTotalCost(alloc))
+      : null;
+  });
+
   return result;
 }
 
@@ -98,6 +180,8 @@ export function cumulativeToTotals(allocationSet: Record<string, any>) {
     cpuEfficiency: 0,
     ramEfficiency: 0,
     totalEfficiency: 0,
+    gpuHours: 0,
+    gpuEfficiency: null,
   };
 
   let cpuReqCoreHrs = 0,
@@ -105,10 +189,21 @@ export function cumulativeToTotals(allocationSet: Record<string, any>) {
     ramReqByteHrs = 0,
     ramUseByteHrs = 0,
     cpuCost = 0,
-    ramCost = 0;
+    ramCost = 0,
+    gpuReqHrs = 0,
+    gpuUseHrs = 0,
+    gpuCostWithAdj = 0,
+    hasGPUUsage = false;
 
   forEach(allocationSet, (alloc, name) => {
     if (name !== "__idle__") {
+      if (get(alloc, "hasGPUUsage", false)) {
+        hasGPUUsage = true;
+        gpuReqHrs += get(alloc, "gpuReqHrs", 0);
+        gpuUseHrs += get(alloc, "gpuUseHrs", 0);
+        gpuCostWithAdj += gpuTotalCost(alloc);
+      }
+      totals.gpuHours += get(alloc, "gpuHours", 0);
       cpuReqCoreHrs += get(alloc, "cpuReqCoreHrs", 0.0);
       cpuUseCoreHrs += get(alloc, "cpuUseCoreHrs", 0.0);
       ramReqByteHrs += get(alloc, "ramReqByteHrs", 0.0);
@@ -136,6 +231,10 @@ export function cumulativeToTotals(allocationSet: Record<string, any>) {
     totals.totalEfficiency =
       (cpuCost * totals.cpuEfficiency + ramCost * totals.ramEfficiency) /
       (cpuCost + ramCost);
+  }
+
+  if (hasGPUUsage) {
+    totals.gpuEfficiency = gpuEfficiency(gpuReqHrs, gpuUseHrs, gpuCostWithAdj);
   }
 
   totals.cpuReqCoreHrs = cpuReqCoreHrs;

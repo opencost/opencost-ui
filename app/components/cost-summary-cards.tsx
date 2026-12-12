@@ -145,12 +145,14 @@ export default function CostSummaryCards({
         }
 
         let externalCost = 0;
-        if (
-          externalResp.status === "fulfilled" &&
-          Array.isArray(externalResp.value)
-        ) {
-          externalCost = (externalResp.value as any[]).reduce(
-            (sum, row) => sum + (row.cost ?? 0),
+        // /customCost/total answers { totalCost, customCosts: [...] }.
+        const externalRows =
+          externalResp.status === "fulfilled"
+            ? externalResp.value?.customCosts
+            : null;
+        if (Array.isArray(externalRows)) {
+          externalCost = externalRows.reduce(
+            (sum: number, row: any) => sum + (row.cost ?? 0),
             0,
           );
         }

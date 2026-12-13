@@ -8,8 +8,8 @@
   "opencostApiPin": "ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e",
   "totalCases": 128,
   "statusSummary": {
-    "passing": 118,
-    "partial": 5,
+    "passing": 115,
+    "partial": 8,
     "unimplemented-product-gap": 2,
     "expected-failure": 2,
     "blocked-runner": 1
@@ -187,7 +187,9 @@
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "dashboards-e2e",
-      "status": "passing"
+      "status": "partial",
+      "unresolvedSubcases": ["Exhaustive all-widget-type picker matrix"],
+      "note": "Representative widget picker, span resize, save/cancel, and persistence are covered; exhaustive all-widget picker combinations tracked as partial."
     },
     {
       "id": "DB-11",
@@ -196,7 +198,9 @@
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "dashboards-e2e",
-      "status": "passing"
+      "status": "partial",
+      "unresolvedSubcases": ["Full responsive multi-breakpoint grid span matrix"],
+      "note": "Span resize (3 -> 2 -> 4) and layout persistence are covered; full multi-breakpoint responsive grid matrix tracked as partial."
     },
     {
       "id": "DB-12",
@@ -210,7 +214,7 @@
     {
       "id": "DB-13",
       "spec": "e2e/dashboards.spec.ts",
-      "testTitle": "DB-13 & DB-14 (R03): real sender Share button -> clipboard URL -> isolated receiver Dismiss then Import + denial fallback",
+      "testTitle": "DB-13 & DB-14 (R03): real sender Share button -> clipboard URL -> isolated receiver Dismiss then Import + list/detail denial fallback",
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "dashboards-e2e",
@@ -219,7 +223,7 @@
     {
       "id": "DB-14",
       "spec": "e2e/dashboards.spec.ts",
-      "testTitle": "DB-13 & DB-14 (R03): real sender Share button -> clipboard URL -> isolated receiver Dismiss then Import + denial fallback",
+      "testTitle": "DB-13 & DB-14 (R03): real sender Share button -> clipboard URL -> isolated receiver Dismiss then Import + list/detail denial fallback",
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "dashboards-e2e",
@@ -520,8 +524,8 @@
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "reports-e2e",
       "status": "partial",
-      "unresolvedSubcases": ["Report detail More actions menu (Delete/Share from detail)"],
-      "note": "Save As Copy, Favorite persistence, and catalog Share/Delete are covered; report detail More actions menu subcase remains tracked as partial."
+      "unresolvedSubcases": ["Report detail More actions menu (Create New Report / Edit Details / Delete Report)"],
+      "note": "Save As Copy, Favorite persistence, and catalog Edit/Share/Delete are covered; report detail More actions menu (Create New Report / Edit Details / Delete Report) remains tracked as partial (report builder has no detail Share control)."
     },
     {
       "id": "RP-13",
@@ -535,7 +539,7 @@
     {
       "id": "RP-14",
       "spec": "e2e/reports.spec.ts",
-      "testTitle": "RP-14 & RP-15 (R03): real sender Share report -> clipboard URL -> isolated receiver Dismiss then Import",
+      "testTitle": "RP-14 & RP-15 (R03 & R19): real sender Share report -> clipboard URL -> isolated receiver Dismiss then Import + denial fallback",
       "project": "ui-contract, ui-contract-chicago",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "reports-e2e",
@@ -544,7 +548,7 @@
     {
       "id": "RP-15",
       "spec": "e2e/reports.spec.ts",
-      "testTitle": "RP-14 & RP-15 (R03): real sender Share report -> clipboard URL -> isolated receiver Dismiss then Import",
+      "testTitle": "RP-14 & RP-15 (R03 & R19): real sender Share report -> clipboard URL -> isolated receiver Dismiss then Import + denial fallback",
       "project": "ui-contract, ui-contract-chicago",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "reports-e2e",
@@ -751,7 +755,9 @@
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "assets-e2e",
-      "status": "passing"
+      "status": "partial",
+      "unresolvedSubcases": ["Empty-assets response state", "Concurrent window-change race"],
+      "note": "HTTP 500 error banner and recovery on window change are covered; empty-state and concurrent race subcases tracked as partial."
     },
     {
       "id": "AS-09",

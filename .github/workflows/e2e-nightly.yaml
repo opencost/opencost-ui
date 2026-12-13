@@ -4,6 +4,15 @@ on:
   schedule:
     - cron: "0 6 * * *"
   workflow_dispatch:
+    inputs:
+      stack_mode:
+        description: "Stack mode (integration-off uses seeded Prometheus; integration-on requires external Cloud/Custom/Inference fixtures)"
+        required: false
+        default: "integration-off"
+        type: choice
+        options:
+          - integration-off
+          - integration-on
 
 permissions:
   contents: read
@@ -44,10 +53,8 @@ jobs:
 
   stack-reconciliation:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        stack_mode: [integration-off, integration-on]
+    env:
+      STACK_MODE: ${{ github.event.inputs.stack_mode || 'integration-off' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -113,9 +120,13 @@ jobs:
             exit 1
           fi
 
-          EXTRA_ENV=()
-          if [ "${{ matrix.stack_mode }}" = "integration-on" ]; then
-            EXTRA_ENV+=(
+          EXTRA_ENV=(
+            -e CLOUD_COST_ENABLED=false
+            -e CUSTOM_COST_ENABLED=false
+            -e INFERENCE_COST_ENABLED=false
+          )
+          if [ "${STACK_MODE}" = "integration-on" ]; then
+            EXTRA_ENV=(
               -e CLOUD_COST_ENABLED=true
               -e CUSTOM_COST_ENABLED=true
               -e INFERENCE_COST_ENABLED=true
@@ -144,10 +155,10 @@ jobs:
             exit 1
           fi
 
-      - name: Run pinned OpenCost stack tests (${{ matrix.stack_mode }})
+      - name: Run pinned OpenCost stack tests
         env:
           OPENCOST_API_URL: http://127.0.0.1:9003
-          OPENCOST_STACK_MODE: ${{ matrix.stack_mode }}
+          OPENCOST_STACK_MODE: ${{ github.event.inputs.stack_mode || 'integration-off' }}
         run: npm run test:e2e:stack
 
       - name: Tear down disposable stack containers
@@ -160,7 +171,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-stack-diagnostics-${{ matrix.stack_mode }}
+          name: playwright-stack-diagnostics-${{ github.event.inputs.stack_mode || 'integration-off' }}
           path: |
             playwright-report/
             test-results/

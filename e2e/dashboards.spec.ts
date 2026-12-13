@@ -34,19 +34,42 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
     await expect(table.getByRole("link", { name: "Cloud Cost" })).toBeVisible();
     await expect(table.getByRole("link", { name: "Infra Assets" })).toBeHidden();
 
-    // Clear search and test tag filter persistence
+    // Clear search and wait for debounced q= removal BEFORE seeding Alice & testing filters
     await page.getByPlaceholder(/Search dashboards/i).fill("");
     await expect(table.getByRole("link", { name: "Home" })).toBeVisible();
-
-    // Test Tag + Scope + Owner URL filter intersection & reload persistence (R02)
     await expect(page).not.toHaveURL(/q=/);
+
+    // R02: Seed a distinct-owner/starred dashboard so Tag + Scope + Owner each independently discriminate rows
+    await page.evaluate(() => {
+      const existing = JSON.parse(window.localStorage.getItem("opencost-dashboards-v2") || "[]");
+      if (!existing.some((d: { id: string }) => d.id === "alice-cloud")) {
+        existing.push({
+          id: "alice-cloud",
+          name: "Alice Starred Cloud",
+          description: "Distinct owner and scope",
+          widgets: [],
+          tags: ["cloud"],
+          starred: true,
+          createdAt: "2026-12-01T00:00:00Z",
+          updatedAt: "2026-12-01T00:00:00Z",
+          owner: "Alice",
+        });
+        window.localStorage.setItem("opencost-dashboards-v2", JSON.stringify(existing));
+      }
+    });
+    await page.reload();
+
+    // Test Tag + Scope + Owner URL filter intersection & reload persistence
     const selects = page.locator("select");
     await selects.nth(0).selectOption("cloud");
-    await selects.nth(1).selectOption("public");
-    await selects.nth(2).selectOption("You");
+    await selects.nth(1).selectOption("opencost");
+    await selects.nth(2).selectOption("Alice");
     await expect(page).toHaveURL(/tag=cloud/);
+    await expect(page).toHaveURL(/scope=opencost/);
+    await expect(page).toHaveURL(/owner=Alice/);
     await page.reload();
-    await expect(table.getByRole("link", { name: "Cloud Cost" })).toBeVisible();
+    await expect(table.getByRole("link", { name: "Alice Starred Cloud" })).toBeVisible();
+    await expect(table.getByRole("link", { name: "Cloud Cost" })).toBeHidden();
     await expect(table.getByRole("link", { name: "Home" })).toBeHidden();
   });
 
@@ -227,23 +250,33 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
       description: "Sender preserved description",
       tags: ["café"],
     });
+    // R03: Verify COMPLETE imported widget layout (starter + added widgets, exact order & spans)
     expect(
-      importedBoard.widgets
-        .slice(-2)
-        .map((w: { type: string; gridSize: string }) => [w.type, w.gridSize]),
+      importedBoard.widgets.map((w: { type: string; gridSize: string }) => [w.type, w.gridSize]),
     ).toEqual([
+      ["summary-cards", "4"],
+      ["cloud-costs-chart", "2"],
       ["summary-cards", "4"],
       ["assets-visualization", "2"],
     ]);
 
+    // R03: Successful catalog list-view Share button also copies valid /dashboards?share= URL
+    await senderPage.goto(`${baseURL}/dashboards`);
+    const listShareRow = senderPage.locator("tr", { hasText: "Shared 日本語 Board" });
+    await listShareRow.getByRole("button", { name: "Share dashboard" }).click();
+    const listCopiedUrl = await readCapturedClipboard(senderPage, browserName);
+    expect(listCopiedUrl).toContain("/dashboards?share=");
+
     // DB-14: Clipboard denial on BOTH detail view and catalog list view
+    await senderPage.locator("table").getByRole("link", { name: "Shared 日本語 Board" }).click();
+    await expect(senderPage.getByRole("heading", { name: "Shared 日本語 Board" })).toBeVisible();
     await senderPage.evaluate(() => {
       Object.defineProperty(navigator, "clipboard", {
         value: { writeText: () => Promise.reject(new Error("Permission denied")) },
         configurable: true,
       });
     });
-    await senderPage.getByRole("button", { name: "Share" }).click();
+    await senderPage.getByRole("button", { name: "Share", exact: true }).click();
     await expect(senderPage.getByText("Copy failed")).toBeVisible();
 
     await senderPage.goto(`${baseURL}/dashboards`);

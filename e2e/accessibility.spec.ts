@@ -192,7 +192,7 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
     }
     expect(visitedTags.size).toBeGreaterThanOrEqual(4);
 
-    // Open Create Dashboard modal via keyboard Enter and assert Tab stays contained inside the dialog
+    // Open Create Dashboard modal via keyboard Enter and assert forward Tab AND backward Shift+Tab stay inside the dialog
     const createBtn = page.getByRole("button", { name: /Create Dashboard/i });
     await createBtn.focus();
     await page.keyboard.press("Enter");
@@ -207,14 +207,23 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
       });
       expect(insideModal).toBe(true);
     }
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press("Shift+Tab");
+      const insideAfterShiftTab = await page.evaluate(() => {
+        const el = document.activeElement;
+        return Boolean(el && el.closest(".cds--modal.is-visible, [role='dialog']"));
+      });
+      expect(insideAfterShiftTab).toBe(true);
+    }
     await page.keyboard.press("Escape");
     await expect(modal).toBeHidden();
 
-    // Collapsed sidebar toggle via keyboard
+    // Collapsed sidebar toggle via keyboard hides nav group labels
     const collapseBtn = page.getByRole("button", { name: /Collapse sidebar/i });
     await collapseBtn.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: /Expand sidebar/i })).toBeVisible();
+    await expect(page.locator(".v2-nav-group-label")).toBeHidden();
     await page.getByRole("button", { name: /Expand sidebar/i }).click();
 
     // Command palette keyboard shortcut, suggestion filtering, ArrowDown + Enter navigation

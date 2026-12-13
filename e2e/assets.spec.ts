@@ -216,9 +216,17 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
     for await (const c of stream!) chunks.push(Buffer.from(c));
     const parsed = parseCsv(Buffer.concat(chunks).toString("utf-8"));
     expect(parsed[0]).toEqual(["Asset", "Total Cost"]);
-    expect(parsed.length).toBeGreaterThanOrEqual(2);
-    expect(parsed.slice(1)).toEqual(
-      expect.arrayContaining([["prod-node-alpha", "20"]]),
-    );
+    const dataRows = parsed.slice(1);
+    expect(dataRows.length).toBeGreaterThanOrEqual(4);
+    expect(dataRows[0]).toEqual(["prod-node-alpha", "20"]);
+    // Verify every exported row has exactly 2 columns: non-empty asset label and finite numeric cost
+    const sum = dataRows.reduce((acc, r) => {
+      expect(r).toHaveLength(2);
+      expect(r[0].length).toBeGreaterThan(0);
+      const n = Number(r[1]);
+      expect(Number.isFinite(n)).toBe(true);
+      return acc + n;
+    }, 0);
+    expect(sum).toBeGreaterThan(20);
   });
 });

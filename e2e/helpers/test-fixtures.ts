@@ -106,6 +106,8 @@ export const test = base.extend<OpenCostFixtures>({
           state.requests.length = 0;
         },
         async install(options?: ApiMockOptions) {
+          // R20: Preserve prior state's unhandled violations and requests instead of discarding them
+          trackedStates.push(state);
           await page.unroute("**/*");
           state = await installStrictApiFixtures(page, options);
           return state;
@@ -121,6 +123,10 @@ export const test = base.extend<OpenCostFixtures>({
         ...state.unhandled,
         ...trackedStates.flatMap((s) => s.unhandled),
       ];
+      const allRequests = [
+        ...trackedStates.flatMap((s) => s.requests),
+        ...state.requests,
+      ];
 
       if (testInfo.status !== testInfo.expectedStatus) {
         await testInfo.attach("api-requests.json", {
@@ -129,7 +135,7 @@ export const test = base.extend<OpenCostFixtures>({
               testTitle: testInfo.title,
               project: testInfo.project.name,
               unhandled: allUnhandled,
-              requests: state.requests,
+              requests: allRequests,
             },
             null,
             2,

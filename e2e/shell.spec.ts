@@ -90,6 +90,7 @@ test.describe("App shell and onboarding (SH-01..09)", () => {
   test("SH-07: theme toggle persists across navigation and reload and recovers from broken storage", async ({
     page,
     browser,
+    api,
   }) => {
     await page.goto("/dashboards");
     await expect(page.locator("html")).toHaveAttribute("data-carbon-theme", "white");
@@ -102,9 +103,10 @@ test.describe("App shell and onboarding (SH-01..09)", () => {
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-carbon-theme", "g100");
 
-    // Fresh context starts in default light and recovers from broken theme value
+    // Fresh context starts in default light and recovers from broken theme value (tracked via api.trackPage for R20)
     const freshCtx = await browser.newContext();
     const freshPage = await freshCtx.newPage();
+    await api.trackPage(freshPage);
     await freshPage.addInitScript(() => {
       window.localStorage.setItem("opencost-tutorial-wizard-completed", "1");
       window.localStorage.setItem("opencost-theme", "invalid-theme");

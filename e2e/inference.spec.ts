@@ -58,7 +58,7 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
                     outputCostPerMillionTokens: 18 * basisScale,
                   },
                   "llama-3-70b": {
-                    totalCost: 100 * basisScale,
+                    totalCost: req.params.costBasis === "usage" ? 10 : 100,
                     totalTokens: 0,
                     costPerMillionTokens: 0,
                     inputCostPerMillionTokens: 0,
@@ -175,16 +175,17 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
       await expect(rateWidget).toContainText("$12.000");
     }
 
-    // R04: Exercise AI Inference Idle Cost widget sort & order controls
+    // R04: Exercise AI Inference Idle Cost widget sort & order controls and assert rendered row order reverses
     await filterButtons.nth(2).click();
     const idleSort = page.getByLabel("Sort by").first();
     const idleOrder = page.getByLabel("Order").first();
-    await idleSort.selectOption("idleFraction");
-    await expect(idleSort).toHaveValue("idleFraction");
+    const idleItems = page.getByTestId("inference-idle-ranking").locator("li");
+    await expect(idleItems.first()).toContainText("mistral-7b");
     await idleOrder.selectOption("asc");
-    await expect(idleOrder).toHaveValue("asc");
+    await expect(idleItems.first()).toContainText("llama-3-70b");
+    await idleSort.selectOption("idleFraction");
     await idleOrder.selectOption("desc");
-    await expect(idleOrder).toHaveValue("desc");
+    await expect(idleItems.first()).toContainText("llama-3-70b");
   });
 
   test("IN-06: HTTP 501 disabled, 504 timeout, and 500 error recovery display exact messages", async ({

@@ -31,14 +31,37 @@ test.describe("Reports catalog and lifecycle (RP-01..19)", () => {
     await page.getByPlaceholder(/Search reports/i).fill("");
     await expect(page).not.toHaveURL(/q=Cluster/);
 
-    // R02: Tag + Visibility + Owner URL filter intersection survives reload
+    // R02: Seed a distinct-owner/private report so Tag + Visibility + Owner independently discriminate rows
+    await page.evaluate(() => {
+      const existing = JSON.parse(window.localStorage.getItem("opencost-reports-v1") || "[]");
+      if (!existing.some((r: { id: string }) => r.id === "alice-private")) {
+        existing.push({
+          id: "alice-private",
+          name: "Alice Private Cost",
+          description: "Distinct owner and visibility",
+          tags: ["cost"],
+          owner: "Alice",
+          visibility: "private",
+          favorite: false,
+          query: existing[0]?.query ?? { layer: "allocation" },
+          createdAt: "2026-12-01T00:00:00Z",
+          updatedAt: "2026-12-01T00:00:00Z",
+        });
+        window.localStorage.setItem("opencost-reports-v1", JSON.stringify(existing));
+      }
+    });
+    await page.reload();
+
     const catalogSelects = page.locator("select");
     await catalogSelects.nth(0).selectOption("cost");
-    await catalogSelects.nth(1).selectOption("public");
-    await catalogSelects.nth(2).selectOption("You");
+    await catalogSelects.nth(1).selectOption("private");
+    await catalogSelects.nth(2).selectOption("Alice");
     await expect(page).toHaveURL(/tag=cost/);
+    await expect(page).toHaveURL(/visibility=private/);
+    await expect(page).toHaveURL(/owner=Alice/);
     await page.reload();
-    await expect(page.getByRole("link", { name: "Namespace Cost Trend" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Alice Private Cost" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Namespace Cost Trend" })).toBeHidden();
     await page.locator("select").nth(0).selectOption("all");
     await page.locator("select").nth(1).selectOption("all");
     await page.locator("select").nth(2).selectOption("all");
@@ -239,6 +262,24 @@ test.describe("Reports catalog and lifecycle (RP-01..19)", () => {
     await rxPage.reload();
     await expect(rxPage.locator("#report-cloud-metric")).toHaveValue("ListCost");
     await expect(rxPage.locator("#report-chart-type")).toHaveValue("table");
+
+    // R03: Assert complete imported report metadata and saved query persisted after reload
+    const importedReport = await rxPage.evaluate(() => {
+      const all = JSON.parse(window.localStorage.getItem("opencost-reports-v1") || "[]");
+      return all.find((r: { name: string }) => r.name === "Shared 日本語 Report");
+    });
+    expect(importedReport).toMatchObject({
+      name: "Shared 日本語 Report",
+      description: "Saved cloud query",
+      tags: ["finops"],
+      visibility: "public",
+      query: {
+        layer: "cloudCost",
+        costMetric: "ListCost",
+        chartType: "table",
+        aggregateBy: "provider",
+      },
+    });
 
     // Clipboard denial fallback on report list view
     await senderPage.evaluate(() => {

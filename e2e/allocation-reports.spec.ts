@@ -120,14 +120,32 @@ test.describe("Allocation reports (AL-01..10)", () => {
       page.getByRole("cell", { name: "namespace,cluster-day-totalCost" }),
     ).toBeVisible();
 
-    // R04: Last 14 days & Last 30 days presets + all 6 chart types
-    for (const preset of ["last14", "last30", "yesterday"] as const) {
+    // R04: Last 14 days & Last 30 days presets emit exact decoded day-span wire windows
+    for (const [preset, expectedDays] of [
+      ["last14", 14],
+      ["last30", 30],
+    ] as const) {
+      api.clear();
       await page.locator("#report-window-preset").selectOption(preset);
-      await expect(page.locator("#report-window-preset")).toHaveValue(preset);
+      await expect
+        .poll(() =>
+          api.requests.some((r) => {
+            if (r.path !== "/allocation/compute" || !r.params.window?.includes(",")) return false;
+            const [s, e] = r.params.window.split(",");
+            const days = Math.round((Date.parse(e) - Date.parse(s) + 1000) / 86_400_000);
+            return days === expectedDays;
+          }),
+        )
+        .toBe(true);
     }
-    for (const chartType of ["stackedArea", "line", "stackedBar", "pie", "table", "bar"] as const) {
+    await page.locator("#report-window-preset").selectOption("yesterday");
+
+    // R04: All 6 chart types switch rendered visualization (table vs chart SVG)
+    await page.locator("#report-chart-type").selectOption("table");
+    await expect(page.locator("table").first()).toBeVisible();
+    for (const chartType of ["stackedArea", "line", "stackedBar", "pie", "bar"] as const) {
       await page.locator("#report-chart-type").selectOption(chartType);
-      await expect(page.locator("#report-chart-type")).toHaveValue(chartType);
+      await expect(page.locator(".cds--cc--chart-wrapper, svg").first()).toBeVisible();
     }
     expect(api.unhandled).toEqual([]);
   });

@@ -184,6 +184,18 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     expect(jpgInfo.format).toBe("jpeg");
     expect(jpgInfo.width).toBeGreaterThan(0);
     expect(jpgInfo.height).toBeGreaterThan(0);
+
+    // CH-04: Hover a Carbon stacked bar segment to verify interactive tooltip renders data,
+    // and toggle dark theme (g100) to confirm chart renders cleanly in both themes.
+    const firstBar = page.locator("svg path.bar").first();
+    await expect(firstBar).toBeVisible();
+    await firstBar.hover({ force: true });
+    await expect(page.locator(".cds--cc--tooltip")).toBeVisible();
+    await page.getByRole("button", { name: "Toggle theme" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-carbon-theme", "g100");
+    await expect(firstBar).toBeVisible();
+    await page.getByRole("button", { name: "Toggle theme" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-carbon-theme", "white");
   });
 
   test("AW-09 & AW-10: 57-row pagination, sorting, and Namespace -> Controller Kind drill-down", async ({
@@ -370,18 +382,22 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       await page.getByLabel("Window").selectOption("24h");
       await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible();
 
-      // Arm expected failure ONLY after setup and fresh-result isolation are verified
+      // R10: Keep transport synchronization OUTSIDE test.fail() so transport/setup failures
+      // cannot masquerade as the product regression.
+      releaseSlow();
+      const slowResp = await slowResponsePromise;
+      await slowResp.finished();
+      // Wait two animation frames for React state commit after the stale response settles
+      await page.evaluate(
+        () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+      );
+
+      // Arm expected failure ONLY for the precise post-stale application-state assertion
       test.fail(
         true,
         "AW-12 regression on main (6f832194): late cancelled allocation response clears newer CostAllocationTable rows.",
       );
-
-      releaseSlow();
-      const slowResp = await slowResponsePromise;
-      await slowResp.finished();
-      // Wait for React state to settle after the stale response resolves, then verify fresh-ns survives
-      await expect(page.getByText("No allocation data available.")).toBeHidden({ timeout: 2000 });
-      await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible();
+      await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible({ timeout: 500 });
     },
   );
 });

@@ -212,13 +212,16 @@ test.describe("Read-only public demo smoke", () => {
       }
     }
     // Correlate the owning Cloud Costs table widget directly to its /view/table response
+    // (excluding any summary Totals row so populated assertions verify actual data rows)
     const cloudTableResps = Array.from(cloudTableByUrl.values());
     if (cloudTableResps.length > 0) {
       const latestTableRows = cloudTableResps[cloudTableResps.length - 1];
-      const cloudTableBodyRows = page.locator("table tbody tr");
+      const cloudDataRows = page
+        .locator("table tbody tr")
+        .filter({ hasNotText: /^Totals\b/i });
       if (latestTableRows.length > 0) {
-        await expect(cloudTableBodyRows.first()).toBeVisible();
-        const firstRowText = await cloudTableBodyRows.first().innerText();
+        await expect(cloudDataRows.first()).toBeVisible();
+        const firstRowText = await cloudDataRows.first().innerText();
         expect(firstRowText.trim().length).toBeGreaterThan(0);
       } else {
         await expect(page.getByText(/No cloud cost data|No data|No rows/i).first()).toBeVisible();
@@ -340,7 +343,8 @@ test.describe("Read-only public demo smoke", () => {
         page.getByText("Inference cost tracking is not enabled on this OpenCost instance.").first(),
       ).toBeVisible();
     } else if (total200Populated) {
-      await expect(rateWidget.or(idleWidget).first()).toBeVisible();
+      await expect(rateWidget).toBeVisible();
+      await expect(idleWidget).toBeVisible();
     } else {
       await expect(page.getByText(/No inference|No data/i).first()).toBeVisible();
     }

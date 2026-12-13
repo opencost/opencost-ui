@@ -233,23 +233,26 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
       persistedMatrix.length,
     );
 
-    // R02: Verify each of the 9 added widget types renders its type-specific owning UI or explicit state
+    // R02: Verify each of the 9 added widget types renders its type-specific visual element
+    // (chart wrapper, data table, ranked list, or metric cards) rather than a title-only shell
     const gridItems = page.locator(".dashboard-grid > div");
     await expect(gridItems).toHaveCount(persistedMatrix.length);
-    const expectedWidgetSignatures: Array<[number, RegExp]> = [
-      [2, /Total|CPU|RAM|Storage/i], // summary-cards
-      [3, /Cloud Cost/i], // cloud-costs-chart
-      [4, /Cloud Cost|Provider|AWS/i], // cloud-costs-table
-      [5, /Cost Allocation|Allocation/i], // cost-allocation-chart
-      [6, /Allocation|Namespace|Total/i], // cost-allocation-table
-      [7, /Infrastructure Assets|Assets/i], // assets-visualization
-      [8, /AI Inference|Inference/i], // inference-cost-chart
-      [9, /1M Tokens|Tokens/i], // inference-cost-per-million
-      [10, /Idle/i], // inference-idle-ranking
+    const expectedWidgetRenderers: Array<[number, string, RegExp]> = [
+      [2, ".metric-card", /\$\d+/], // summary-cards
+      [3, ".cds--cc--chart-wrapper", /Cloud Cost/i], // cloud-costs-chart
+      [4, "table", /AWS|GCP|Cloud/i], // cloud-costs-table
+      [5, ".cds--cc--chart-wrapper", /Cost Allocation/i], // cost-allocation-chart
+      [6, "table", /apps|Namespace/i], // cost-allocation-table
+      [7, ".cds--cc--chart-wrapper, table", /Infrastructure Assets/i], // assets-visualization
+      [8, ".cds--cc--chart-wrapper", /AI Inference/i], // inference-cost-chart
+      [9, "[data-testid='inference-cost-per-million']", /1M Tokens|Tokens/i], // inference-cost-per-million
+      [10, "[data-testid='inference-idle-ranking']", /Idle/i], // inference-idle-ranking
     ];
-    for (const [idx, pattern] of expectedWidgetSignatures) {
-      await expect(gridItems.nth(idx)).toBeVisible();
-      await expect(gridItems.nth(idx)).toContainText(pattern);
+    for (const [idx, visualSel, pattern] of expectedWidgetRenderers) {
+      const container = gridItems.nth(idx);
+      await expect(container).toBeVisible();
+      await expect(container.locator(visualSel).first()).toBeVisible();
+      await expect(container).toContainText(pattern);
     }
 
     // R02: Verify actual CSS grid track counts (4 / 2 / 1) and span widths across breakpoints
@@ -287,6 +290,10 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
     for (const sz of ["1", "2", "4", "3"] as const) {
       await page.locator(".cds--tile").first().click();
       await page.getByLabel("Widget Size").selectOption(sz);
+      // Verify the tile's grid-span wrapper class immediately reflects each intermediate size
+      await expect(page.locator(".dashboard-grid > div").first()).toHaveClass(
+        new RegExp(`dashboard-grid-item-${sz}`),
+      );
     }
     const countBeforeDup = await page.getByRole("button", { name: "Duplicate" }).count();
     await page.getByRole("button", { name: "Duplicate" }).first().click();

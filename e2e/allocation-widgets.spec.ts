@@ -313,11 +313,25 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     await expect(page.locator(".recharts-legend-item", { hasText: longLabel })).toBeVisible();
     const rcBar = page.locator(".recharts-bar-rectangle").first();
     await expect(rcBar).toBeAttached();
-    const rcBarBox = await rcBar.boundingBox();
-    if (rcBarBox && rcBarBox.width > 0 && rcBarBox.height > 0) {
-      await page.mouse.move(rcBarBox.x + rcBarBox.width / 2, rcBarBox.y + rcBarBox.height / 2);
-      await expect(page.locator(".recharts-default-tooltip").first()).toContainText("$20.00");
-    }
+    let settledRcBarBox: { x: number; y: number; width: number; height: number } | null = null;
+    await expect
+      .poll(async () => {
+        const b = await rcBar.boundingBox();
+        if (b && b.width > 0 && b.height > 5) {
+          settledRcBarBox = b;
+          return b.height;
+        }
+        return 0;
+      })
+      .toBeGreaterThan(5);
+    expect(settledRcBarBox && settledRcBarBox.width > 0 && settledRcBarBox.height > 5).toBe(true);
+    await page.mouse.move(
+      settledRcBarBox!.x + settledRcBarBox!.width / 2,
+      settledRcBarBox!.y + settledRcBarBox!.height / 2,
+    );
+    const rcLongTooltip = page.locator(".recharts-default-tooltip").first();
+    await expect(rcLongTooltip).toContainText(longLabel);
+    await expect(rcLongTooltip).toContainText("20");
     await page.setViewportSize({ width: 1280, height: 800 });
   });
 

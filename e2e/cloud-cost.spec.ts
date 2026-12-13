@@ -256,7 +256,7 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
     await expect(page.getByText("Run report before exporting.")).toBeVisible();
     expect(unexpectedDownloads).toBe(0);
 
-    // Independent graph-only HTTP 500 (table returns 200): last30 -> await BOTH
+    // Independent graph-only HTTP 500 (table returns 200): last30 -> await BOTH, assert no download on Export
     mode = "graphError";
     const graphErrResp = waitCloudEndpoint(
       "/cloudCost/view/graph",
@@ -271,6 +271,9 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
     await page.locator("#report-window-preset").selectOption("last30");
     await Promise.all([graphErrResp, graphErrTableResp]);
     await expect(page.getByText(/500|failed|error/i).first()).toBeVisible();
+    await page.getByRole("button", { name: "Export" }).click();
+    await expect(page.getByText("Run report before exporting.")).toBeVisible();
+    expect(unexpectedDownloads).toBe(0);
 
     // Recovery: yesterday -> await BOTH, remove adverse download guard, verify restored CSV export
     page.off("download", downloadListener);

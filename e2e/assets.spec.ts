@@ -103,32 +103,55 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
             status: 200,
             json: {
               code: 200,
-              data: {
-                [tag]: {
-                  type: "Node",
-                  properties: {
-                    name: tag,
-                    provider: "AWS",
-                    cluster: "prod-east",
-                    category: "Compute",
-                  },
-                  labels: {
-                    displayName: tag,
-                    hostname: tag,
-                    internal_addr: "10.0.1.10",
-                    topology_kubernetes_io_region: "us-east-1",
-                  },
-                  nodeType: "m6i.xlarge",
-                  cpuCores: 4,
-                  ramBytes: 16 * 1024 ** 3,
-                  cpuCost: 12,
-                  ramCost: 8,
-                  totalCost: 20,
-                  end: "2026-12-11T00:00:00Z",
-                  cpuBreakdown: { idle: 0.35, user: 0.5, system: 0.15 },
-                  ramBreakdown: { idle: 0.25, user: 0.75 },
-                },
-              },
+              data:
+                req.params.accumulate === "false"
+                  ? {
+                      [`daily-${tag}`]: {
+                        type: "Node",
+                        properties: {
+                          name: `daily-${tag}`,
+                          provider: "AWS",
+                          cluster: "prod-east",
+                          category: "Compute",
+                        },
+                        labels: { displayName: `daily-${tag}` },
+                        nodeType: "m6i.xlarge",
+                        cpuCores: 4,
+                        ramBytes: 16 * 1024 ** 3,
+                        cpuCost: 20,
+                        ramCost: 13,
+                        totalCost: 33,
+                        end: "2026-12-10T00:00:00Z",
+                        cpuBreakdown: { idle: 0.35, user: 0.5, system: 0.15 },
+                        ramBreakdown: { idle: 0.25, user: 0.75 },
+                      },
+                    }
+                  : {
+                      [tag]: {
+                        type: "Node",
+                        properties: {
+                          name: tag,
+                          provider: "AWS",
+                          cluster: "prod-east",
+                          category: "Compute",
+                        },
+                        labels: {
+                          displayName: tag,
+                          hostname: tag,
+                          internal_addr: "10.0.1.10",
+                          topology_kubernetes_io_region: "us-east-1",
+                        },
+                        nodeType: "m6i.xlarge",
+                        cpuCores: 4,
+                        ramBytes: 16 * 1024 ** 3,
+                        cpuCost: 12,
+                        ramCost: 8,
+                        totalCost: 20,
+                        end: "2026-12-11T00:00:00Z",
+                        cpuBreakdown: { idle: 0.35, user: 0.5, system: 0.15 },
+                        ramBreakdown: { idle: 0.25, user: 0.75 },
+                      },
+                    },
             },
           });
         },
@@ -153,7 +176,7 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
       await expect(page.getByText(`asset-30d-${agg}`).first()).toBeVisible();
     }
 
-    // R04: Exercise Assets Time (accumulate) control and verify decoded accumulate param
+    // R04: Exercise Assets Time (accumulate) control and verify decoded param + distinct Daily result
     expect(
       api.requests.some((r) => r.path === "/assets" && r.params.accumulate === "true"),
     ).toBe(true);
@@ -164,8 +187,11 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
         api.requests.some((r) => r.path === "/assets" && r.params.accumulate === "false"),
       )
       .toBe(true);
+    await expect(page.getByText("$33.00").first()).toBeVisible();
+    await expect(page.getByText("daily-asset-30d-providerID").first()).toBeVisible();
     await page.getByLabel("Time").selectOption("true");
     await expect(page.getByLabel("Time")).toHaveValue("true");
+    await expect(page.getByText("$20.00").first()).toBeVisible();
   });
 
   test("AS-08: Assets widget handles HTTP 500 error, empty state, stale-response race, and recovers", async ({

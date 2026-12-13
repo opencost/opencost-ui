@@ -8,8 +8,8 @@
   "opencostApiPin": "ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e",
   "totalCases": 128,
   "statusSummary": {
-    "passing": 114,
-    "partial": 9,
+    "passing": 115,
+    "partial": 8,
     "unimplemented-product-gap": 2,
     "expected-failure": 2,
     "blocked-runner": 1
@@ -757,11 +757,8 @@
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "assets-e2e",
-      "status": "partial",
-      "unresolvedSubcases": [
-        "Out-of-order Assets widget request overlap (widget unmounts filter panel during load)"
-      ],
-      "note": "HTTP 500 error, empty state, in-flight loading state, and $15.00 recovery pass; out-of-order overlap is prevented by filter-panel unmount during loading."
+      "status": "passing",
+      "note": "component-boundary R29 component-boundary scope (component-boundary-scope): browser verifies HTTP 500 error, empty state, in-flight loading state, and $15.00 recovery while preserving filter-panel unmount during load; overlapping out-of-order fetchAssets success/rejection cancellation is verified at the component boundary in app/components/assets-visualization.test.tsx."
     },
     {
       "id": "AS-09",

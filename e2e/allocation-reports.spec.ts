@@ -174,21 +174,43 @@ test.describe("Allocation reports (AL-01..10)", () => {
     const barRects = page.locator(".recharts-bar-rectangle");
     await expect(barRects).toHaveCount(2);
     // Poll until Recharts bar animation finishes and heights preserve exact 60:40 (1.5x) ratio
+    let settledBar0: { x: number; y: number; width: number; height: number } | null = null;
     await expect
       .poll(async () => {
         const b0 = await barRects.nth(0).boundingBox();
         const b1 = await barRects.nth(1).boundingBox();
         if (!b0 || !b1 || b0.height <= 5 || b1.height <= 5) return 999;
+        settledBar0 = b0;
         return Math.abs(Math.max(b0.height, b1.height) / Math.min(b0.height, b1.height) - 1.5);
       })
       .toBeLessThan(0.15);
-    const bar0 = await barRects.nth(0).boundingBox();
-    await page.mouse.move(bar0!.x + bar0!.width / 2, bar0!.y + bar0!.height / 2);
+    await page.mouse.move(
+      settledBar0!.x + settledBar0!.width / 2,
+      settledBar0!.y + settledBar0!.height / 2,
+    );
     const rcTooltip = page.locator(".recharts-default-tooltip").first();
     await expect(rcTooltip).toContainText("apps/cluster-east : 60");
     await expect(rcTooltip).toContainText("batch/cluster-west : 40");
     await page.locator("#report-chart-type").selectOption("pie");
-    await expect(page.locator(".recharts-pie-sector")).toHaveCount(2);
+    const pieSectors = page.locator(".recharts-pie-sector");
+    await expect(pieSectors).toHaveCount(2);
+    // Poll until Recharts pie sector animation settles, then hover and verify tooltip value
+    let settledSectorBox: { x: number; y: number; width: number; height: number } | null = null;
+    await expect
+      .poll(async () => {
+        const b = await pieSectors.first().boundingBox();
+        if (b && b.width > 5 && b.height > 5) {
+          settledSectorBox = b;
+          return b.width;
+        }
+        return 0;
+      })
+      .toBeGreaterThan(5);
+    await page.mouse.move(
+      settledSectorBox!.x + settledSectorBox!.width / 2,
+      settledSectorBox!.y + settledSectorBox!.height / 2,
+    );
+    await expect(page.locator(".recharts-default-tooltip").first()).toContainText(/60|40/);
     await expect(page.getByText("$100.00").first()).toBeVisible();
     await page.locator("#report-chart-type").selectOption("table");
 

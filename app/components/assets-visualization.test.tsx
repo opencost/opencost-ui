@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AssetsVisualization from "./assets-visualization";
 import { ThemeProvider } from "./theme-context";
@@ -128,5 +129,111 @@ describe("AssetsVisualization", () => {
     await waitFor(() => {
       expect(screen.getByText(/Could not load assets/i)).toBeInTheDocument();
     });
+  });
+
+  // R29 (component-boundary component-boundary scope): AssetsVisualization unmounts its filter panel
+  // while loading, so overlapping-response cancellation is verified at the component boundary via
+  // StrictMode effect re-execution for both late success and late rejection.
+  it("AS-08 (R29): ignores late out-of-order fetchAssets success and rejection after cleanup", async () => {
+    let resolveStale!: (assets: Asset[]) => void;
+    let resolveFresh!: (assets: Asset[]) => void;
+    const stalePromise = new Promise<Asset[]>((r) => {
+      resolveStale = r;
+    });
+    const freshPromise = new Promise<Asset[]>((r) => {
+      resolveFresh = r;
+    });
+
+    const fetchSpy = vi
+      .spyOn(AssetsService, "fetchAssets")
+      .mockReturnValueOnce(stalePromise)
+      .mockReturnValueOnce(freshPromise);
+
+    const { unmount } = render(
+      <StrictMode>
+        <ThemeProvider>
+          <AssetsVisualization />
+        </ThemeProvider>
+      </StrictMode>,
+    );
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+
+    // Resolve fresh (second) call first
+    await act(async () => {
+      resolveFresh([
+        {
+          ...sampleAssets[0],
+          id: "fresh-1",
+          name: "fresh-node",
+          totalCost: 15,
+        },
+      ]);
+      await freshPromise;
+    });
+    await waitFor(() => {
+      expect(screen.getAllByText("fresh-node").length).toBeGreaterThanOrEqual(1);
+    });
+    expect(screen.getAllByText("$15.00").length).toBeGreaterThanOrEqual(1);
+
+    // Now resolve stale (cancelled) call out-of-order and confirm fresh state is preserved
+    await act(async () => {
+      resolveStale([
+        {
+          ...sampleAssets[0],
+          id: "stale-1",
+          name: "stale-node",
+          totalCost: 999,
+        },
+      ]);
+      await stalePromise;
+    });
+    expect(screen.getAllByText("fresh-node").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("$15.00").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText("stale-node")).not.toBeInTheDocument();
+    expect(screen.queryByText("$999.00")).not.toBeInTheDocument();
+    unmount();
+
+    // Also verify late out-of-order rejection from a cancelled call does not overwrite fresh data
+    let rejectStale!: (err: Error) => void;
+    let resolveFresh2!: (assets: Asset[]) => void;
+    const staleRejectPromise = new Promise<Asset[]>((_res, rej) => {
+      rejectStale = rej;
+    });
+    const freshPromise2 = new Promise<Asset[]>((r) => {
+      resolveFresh2 = r;
+    });
+    fetchSpy.mockReturnValueOnce(staleRejectPromise).mockReturnValueOnce(freshPromise2);
+
+    render(
+      <StrictMode>
+        <ThemeProvider>
+          <AssetsVisualization />
+        </ThemeProvider>
+      </StrictMode>,
+    );
+
+    await act(async () => {
+      resolveFresh2([
+        {
+          ...sampleAssets[0],
+          id: "fresh-2",
+          name: "fresh-after-error",
+          totalCost: 25,
+        },
+      ]);
+      await freshPromise2;
+    });
+    await waitFor(() => {
+      expect(screen.getAllByText("fresh-after-error").length).toBeGreaterThanOrEqual(1);
+    });
+
+    await act(async () => {
+      rejectStale(new Error("late stale failure"));
+      await staleRejectPromise.catch(() => {});
+    });
+    expect(screen.getAllByText("fresh-after-error").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("$25.00").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/Could not load assets/i)).not.toBeInTheDocument();
   });
 });

@@ -30,8 +30,11 @@ jobs:
         if: ${{ !cancelled() && steps.review.outputs.invalid-license-changes != '' }}
         env:
           INVALID_LICENSE_CHANGES: ${{ steps.review.outputs.invalid-license-changes }}
+        # The jq filter fails, and with it the step, if the output has no
+        # .unlicensed array, so that a change in the action's output format
+        # cannot pass as a count of zero.
         run: |
-          count=$(jq '.unlicensed | length' <<<"$INVALID_LICENSE_CHANGES")
+          count=$(jq '(.unlicensed | arrays | length) // error("invalid-license-changes has no .unlicensed array")' <<<"$INVALID_LICENSE_CHANGES")
           if [ "$count" -gt 0 ]; then
             echo "::error::No licence was detected for ${count} added dependencies. Fix the package metadata, or review the licence and list the package under allow-dependencies-licenses in .github/dependency-review-config.yml."
             jq -r '.unlicensed[] | "  - \(.manifest): \(.name)@\(.version)"' <<<"$INVALID_LICENSE_CHANGES"

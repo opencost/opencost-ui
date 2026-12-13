@@ -175,19 +175,17 @@ test.describe("Read-only public demo smoke", () => {
 
     const cloudResps = forView("cloud", "/model/cloudCost");
     expect(failedRequests.filter((f) => f.view === "cloud")).toEqual([]);
-    let cloudTableRowCount = 0;
-    let cloudTableStatus = 0;
+    const cloudTableByUrl = new Map<string, Array<{ name?: string; cost?: number }>>();
     for (const r of cloudResps) {
       expect([200, 404, 501], `Unexpected Cloud Cost status on ${r.url}`).toContain(r.status);
       if (r.status === 200) {
         if (r.url.includes("/view/table")) {
-          cloudTableStatus = 200;
           expect(Array.isArray(r.body?.data), `Expected array data on ${r.url}`).toBe(true);
-          const rows = (r.body?.data as Array<{ cost?: unknown }>) ?? [];
-          cloudTableRowCount = rows.length;
+          const rows = (r.body?.data as Array<{ name?: string; cost?: unknown }>) ?? [];
           for (const row of rows) {
             expect(typeof row?.cost).toBe("number");
           }
+          cloudTableByUrl.set(r.url, rows as Array<{ name?: string; cost?: number }>);
         } else if (r.url.includes("/view/graph")) {
           expect(Array.isArray(r.body?.data), `Expected array data on ${r.url}`).toBe(true);
           for (const bucket of (r.body?.data as Array<{ start?: unknown; items?: Array<{ cost?: unknown }> }>) ?? []) {
@@ -213,10 +211,17 @@ test.describe("Read-only public demo smoke", () => {
         }
       }
     }
-    if (cloudTableStatus === 200 && cloudTableRowCount > 0) {
-      await expect(page.locator("tbody tr").first()).toBeVisible();
-    } else if (cloudTableStatus === 200 && cloudTableRowCount === 0) {
-      await expect(page.getByText(/No cloud cost data|No data/i).first()).toBeVisible();
+    for (const rows of cloudTableByUrl.values()) {
+      if (rows.length > 0) {
+        const namedRow = rows.find((row) => typeof row.name === "string" && row.name.trim().length > 0);
+        if (namedRow?.name) {
+          await expect(page.getByText(namedRow.name).first()).toBeVisible();
+        } else {
+          await expect(page.locator("tbody tr").first()).toBeVisible();
+        }
+      } else {
+        await expect(page.getByText(/No cloud cost data|No data/i).first()).toBeVisible();
+      }
     }
 
     // 4. Infra Assets (/dashboard/4) — await terminal UI FIRST, then validate ALL responses
@@ -268,50 +273,66 @@ test.describe("Read-only public demo smoke", () => {
     await waitForViewIdle();
 
     const infResps = forView("inference", "/model/inferenceCost/");
-    const populatedModels: string[] = [];
+    const positiveModels: Array<{ model: string; totalCost: number }> = [];
+    let hasHealthy200 = false;
+    let hasDisabled501 = false;
     for (const r of infResps) {
       expect([200, 501], `Unexpected Inference status on ${r.url}`).toContain(r.status);
-      // Validate every 200 sibling response regardless of whether another sibling returned 501
-      if (r.status === 200) {
-        if (r.url.includes("/inferenceCost/total")) {
-          const data = r.body?.data as {
-            inferenceCosts?: Record<string, { totalCost?: unknown }>;
-          } | undefined;
-          expect(
-            data !== null &&
-              typeof data === "object" &&
-              data.inferenceCosts !== null &&
-              typeof data.inferenceCosts === "object",
-          ).toBe(true);
-          for (const [model, entry] of Object.entries(data?.inferenceCosts ?? {})) {
-            expect(typeof entry?.totalCost).toBe("number");
-            populatedModels.push(model);
+      if (r.status === 501) {
+        hasDisabled501 = true;
+        continue;
+      }
+      hasHealthy200 = true;
+      if (r.url.includes("/inferenceCost/total")) {
+        const data = r.body?.data as {
+          inferenceCosts?: Record<string, { totalCost?: unknown }>;
+        } | undefined;
+        expect(
+          data !== null &&
+            typeof data === "object" &&
+            data.inferenceCosts !== null &&
+            typeof data.inferenceCosts === "object",
+        ).toBe(true);
+        for (const [model, entry] of Object.entries(data?.inferenceCosts ?? {})) {
+          expect(typeof entry?.totalCost).toBe("number");
+          if (typeof entry?.totalCost === "number" && entry.totalCost > 0) {
+            positiveModels.push({ model, totalCost: entry.totalCost });
           }
-        } else if (r.url.includes("/inferenceCost/timeseries")) {
-          const data = r.body?.data as {
-            inferenceCostSets?: Array<{ inferenceCosts?: Record<string, { totalCost?: unknown }> }>;
-          } | undefined;
-          expect(
-            Array.isArray(data?.inferenceCostSets),
-            `Expected data.inferenceCostSets array on ${r.url}`,
-          ).toBe(true);
-          for (const set of data?.inferenceCostSets ?? []) {
-            expect(set?.inferenceCosts && typeof set.inferenceCosts === "object").toBe(true);
-            for (const entry of Object.values(set?.inferenceCosts ?? {})) {
-              expect(typeof entry?.totalCost).toBe("number");
+        }
+      } else if (r.url.includes("/inferenceCost/timeseries")) {
+        const data = r.body?.data as {
+          inferenceCostSets?: Array<{ inferenceCosts?: Record<string, { totalCost?: unknown }> }>;
+        } | undefined;
+        expect(
+          Array.isArray(data?.inferenceCostSets),
+          `Expected data.inferenceCostSets array on ${r.url}`,
+        ).toBe(true);
+        for (const set of data?.inferenceCostSets ?? []) {
+          expect(set?.inferenceCosts && typeof set.inferenceCosts === "object").toBe(true);
+          for (const [model, entry] of Object.entries(set?.inferenceCosts ?? {})) {
+            expect(typeof entry?.totalCost).toBe("number");
+            if (typeof entry?.totalCost === "number" && entry.totalCost > 0) {
+              positiveModels.push({ model, totalCost: entry.totalCost });
             }
           }
         }
       }
     }
-    if (infResps.some((r) => r.status === 501)) {
+    // Evaluate 501 disabled widgets and healthy 200 siblings independently so a single 501
+    // cannot bypass rendering verification for healthy siblings.
+    if (hasDisabled501) {
       await expect(
         page.getByText("Inference cost tracking is not enabled on this OpenCost instance.").first(),
       ).toBeVisible();
-    } else if (populatedModels.length > 0) {
-      await expect(page.getByText(populatedModels[0]).first()).toBeVisible();
-    } else {
-      await expect(page.getByText(/No inference|No data/i).first()).toBeVisible();
+    }
+    if (hasHealthy200) {
+      if (positiveModels.length > 0) {
+        // Highest-cost positive model is guaranteed inside top-10 positive-value widgets
+        positiveModels.sort((a, b) => b.totalCost - a.totalCost);
+        await expect(page.getByText(positiveModels[0].model).first()).toBeVisible();
+      } else {
+        await expect(page.getByText(/No inference|No data/i).first()).toBeVisible();
+      }
     }
 
     // 6. Both seeded reports + transient External Cost sampling (no Save)

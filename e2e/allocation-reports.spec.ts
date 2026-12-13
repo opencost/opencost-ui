@@ -116,13 +116,63 @@ test.describe("Allocation reports (AL-01..10)", () => {
       await expect(page.getByRole("cell", { name: `namespace-${gran}-totalCost` })).toBeVisible();
     }
 
-    // AL-04 & AL-08: Add second grouping -> ordered aggregate=namespace,cluster + chart total conservation
+    // AL-04 & AL-08: Add second grouping -> ordered aggregate=namespace,cluster + multi-series
+    // chart rendering and total conservation across table, stackedBar, and pie modes
+    await api.install({
+      overrides: {
+        "/allocation/compute": async (req, route) => {
+          const agg = req.params.aggregate || "namespace";
+          if (agg === "namespace,cluster") {
+            await route.fulfill({
+              status: 200,
+              json: {
+                code: 200,
+                data: [
+                  {
+                    "apps/cluster-east": {
+                      name: "apps/cluster-east",
+                      window: { start: "2026-12-10T00:00:00Z" },
+                      totalCost: 60,
+                    },
+                    "batch/cluster-west": {
+                      name: "batch/cluster-west",
+                      window: { start: "2026-12-10T00:00:00Z" },
+                      totalCost: 40,
+                    },
+                  },
+                ],
+              },
+            });
+            return;
+          }
+          await route.fulfill({
+            status: 200,
+            json: {
+              code: 200,
+              data: [
+                {
+                  "single-series": {
+                    name: "single-series",
+                    window: { start: "2026-12-10T00:00:00Z" },
+                    totalCost: 100,
+                  },
+                },
+              ],
+            },
+          });
+        },
+      },
+    });
     await page.getByRole("button", { name: /\+ Add Grouping/i }).click();
-    await expect(
-      page.getByRole("cell", { name: "namespace,cluster-day-totalCost" }),
-    ).toBeVisible();
+    await expect(page.getByRole("cell", { name: "apps/cluster-east" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "batch/cluster-west" })).toBeVisible();
+    await expect(page.getByText("$100.00").first()).toBeVisible();
     await page.locator("#report-chart-type").selectOption("stackedBar");
-    await expect(page.locator(".recharts-bar").first()).toBeAttached();
+    await expect(page.locator(".recharts-legend-item", { hasText: "apps/cluster-east" })).toBeVisible();
+    await expect(page.locator(".recharts-legend-item", { hasText: "batch/cluster-west" })).toBeVisible();
+    await expect(page.getByText("$100.00").first()).toBeVisible();
+    await page.locator("#report-chart-type").selectOption("pie");
+    await expect(page.locator(".recharts-pie-sector")).toHaveCount(2);
     await expect(page.getByText("$100.00").first()).toBeVisible();
     await page.locator("#report-chart-type").selectOption("table");
 

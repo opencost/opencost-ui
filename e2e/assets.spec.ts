@@ -154,16 +154,51 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
     }
   });
 
-  test("AS-08: Assets widget handles HTTP 500 error and recovers on window change", async ({
+  test("AS-08: Assets widget handles HTTP 500 error, empty state, stale-response race, and recovers", async ({
     page,
     api,
   }) => {
-    let fail = true;
+    let mode: "error" | "empty" | "race" | "ok" = "error";
+    let releaseSlow!: () => void;
+    const slowGate = new Promise<void>((r) => {
+      releaseSlow = r;
+    });
+    let resolveSlowStarted!: () => void;
+    const slowStarted = new Promise<void>((r) => {
+      resolveSlowStarted = r;
+    });
+
     await api.install({
       overrides: {
-        "/assets": async (_req, route) => {
-          if (fail) {
+        "/assets": async (req, route) => {
+          if (mode === "error") {
             await route.fulfill({ status: 500, body: "Assets backend unavailable" });
+            return;
+          }
+          if (mode === "empty") {
+            await route.fulfill({ status: 200, json: { code: 200, data: {} } });
+            return;
+          }
+          if (mode === "race" && req.params.window === "14d") {
+            resolveSlowStarted();
+            await slowGate;
+            await route.fulfill({
+              status: 200,
+              json: {
+                code: 200,
+                data: {
+                  "stale-node": {
+                    type: "Node",
+                    properties: { name: "stale-node", provider: "AWS", cluster: "prod", category: "Compute" },
+                    labels: { displayName: "stale-node" },
+                    totalCost: 999,
+                    cpuCost: 999,
+                    ramCost: 0,
+                    end: "2026-12-11T00:00:00Z",
+                  },
+                },
+              },
+            });
             return;
           }
           await route.fulfill({
@@ -202,12 +237,32 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
       },
     });
     await page.goto("/dashboard/4");
-    await expect(page.getByText("⚠️").first()).toBeVisible();
-    fail = false;
+    await expect(page.getByText(/Could not load assets/i).first()).toBeVisible();
+
+    mode = "empty";
+    await page.getByRole("button", { name: "Toggle filter options" }).click();
+    await page.getByLabel("Window").selectOption("yesterday");
+    await expect(page.getByText(/No assets returned for this window/i).first()).toBeVisible();
+
+    // Loading state while slow 14d response is in-flight (Assets unmounts filters while loading)
+    mode = "race";
+    const slowRespPromise = page.waitForResponse(
+      (r) => r.url().includes("/assets") && r.url().includes("window=14d"),
+    );
+    await page.getByLabel("Window").selectOption("14d");
+    await slowStarted;
+    await expect(page.getByLabel("Window")).toHaveCount(0);
+    releaseSlow();
+    await (await slowRespPromise).finished();
+    await expect(page.getByText("$999.00").first()).toBeVisible();
+
+    // Recovery to 24h clears previous state and renders exact $15.00
+    mode = "ok";
     await page.getByRole("button", { name: "Toggle filter options" }).click();
     await page.getByLabel("Window").selectOption("24h");
     await expect(page.getByText("⚠️")).toBeHidden();
     await expect(page.getByText("$15.00").first()).toBeVisible();
+    await expect(page.getByText("$999.00")).toHaveCount(0);
   });
 
   test("AS-09..12 (R05): Infrastructure Assets report with autocomplete and full parsed CSV export", async ({

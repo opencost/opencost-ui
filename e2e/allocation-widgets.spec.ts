@@ -82,6 +82,7 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
 
   test("AW-07, CH-01, CH-02, CH-03, CH-04 (R05): mandatory Carbon chart mode, legend, Show as table, CSV, and PNG signature/dimensions", async ({
     page,
+    api,
   }, testInfo) => {
     await page.goto("/dashboard/2");
     await expect(page.getByText("$41.00").first()).toBeVisible();
@@ -234,7 +235,7 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     await page.getByRole("button", { name: "Toggle theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-carbon-theme", "white");
 
-    // R05: Narrow container (480px) chart layout + bar hover tooltip check
+    // R05: Narrow container (480px) chart layout + bar hover tooltip check + long-label wrapping
     await page.setViewportSize({ width: 480, height: 800 });
     await expect(chartWrapper).toBeVisible();
     await expect
@@ -250,6 +251,60 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     await page.mouse.move(barBox!.x + barBox!.width / 2, barBox!.y + barBox!.height / 2);
     await expect(tooltip).toBeVisible();
     await expect(tooltip).toContainText("Total: $19.00");
+
+    // R05 (CH-04): Long 60-char label on narrow 480px Carbon chart renders without clipping/NaN
+    // and preserves full series label + exact formatted amount in tooltip
+    const longLabel = "very-long-production-payments-settlement-namespace-0123456789";
+    await api.install({
+      overrides: {
+        "/allocation/compute": async (_req, route) => {
+          await route.fulfill({
+            status: 200,
+            json: {
+              code: 200,
+              data: [
+                {
+                  [longLabel]: {
+                    name: longLabel,
+                    window: { start: "2026-12-10T00:00:00Z", end: "2026-12-11T00:00:00Z" },
+                    cpuCost: 12,
+                    ramCost: 8,
+                    totalCost: 20,
+                  },
+                },
+              ],
+            },
+          });
+        },
+      },
+    });
+    await page.goto("/");
+    await expect(chartWrapper).toBeVisible();
+    await expect(page.getByText(longLabel).first()).toBeVisible();
+    const longBar = chartWrapper.locator("svg path.bar").first();
+    await longBar.scrollIntoViewIfNeeded();
+    const longBarBox = await longBar.boundingBox();
+    expect(longBarBox && longBarBox.width > 0 && longBarBox.height > 0).toBe(true);
+    await page.mouse.move(
+      longBarBox!.x + longBarBox!.width / 2,
+      longBarBox!.y + longBarBox!.height / 2,
+    );
+    const longTooltip = page.locator('.cds--cc--tooltip[aria-hidden="false"]').first();
+    await expect(longTooltip).toBeVisible();
+    await expect(longTooltip).toContainText(longLabel);
+    await expect(longTooltip).toContainText("$20.00");
+
+    // R05 (CH-04): Sibling Recharts renderer on Allocation Report at narrow 768px viewport with long label
+    await page.setViewportSize({ width: 768, height: 800 });
+    await page.goto("/report/report-1");
+    await page.getByRole("button", { name: /Collapse sidebar/i }).click();
+    await expect(page.getByText("$20.00").first()).toBeVisible();
+    await page.locator("#report-chart-type").selectOption("stackedBar");
+    const rechartsSurface = page.locator(".recharts-wrapper > svg.recharts-surface").first();
+    await expect(rechartsSurface).toBeVisible();
+    const rcBox = await rechartsSurface.boundingBox();
+    expect(rcBox && rcBox.width > 100 && rcBox.width <= 768).toBe(true);
+    await expect(page.locator(".recharts-bar").first()).toBeAttached();
     await page.setViewportSize({ width: 1280, height: 800 });
   });
 
@@ -425,6 +480,55 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
         },
       });
 
+      // R10: Instrument the browser's XMLHttpRequest for the exact stale window=14d call so our
+      // synchronization promise resolves strictly inside the browser's W3C `loadend` event
+      // (after axios's onloadend resolves AllocationService.fetchAllocation) followed by microtask
+      // drain + scheduler macrotask + two animation frames, working identically whether a fixed
+      // consumer ignores stale A without DOM mutation or the buggy consumer clears the table.
+      await page.addInitScript(() => {
+        const origOpen = XMLHttpRequest.prototype.open;
+        const origSend = XMLHttpRequest.prototype.send;
+        let resolveSettled: (() => void) | null = null;
+        (window as unknown as Record<string, unknown>).__aw12StaleConsumerSettled =
+          new Promise<void>((r) => {
+            resolveSettled = r;
+          });
+        XMLHttpRequest.prototype.open = function (
+          this: XMLHttpRequest & { __aw12Url?: string },
+          method: string,
+          url: string | URL,
+          ...rest: unknown[]
+        ) {
+          this.__aw12Url = String(url);
+          return (origOpen as (...a: unknown[]) => unknown).call(this, method, url, ...rest);
+        };
+        XMLHttpRequest.prototype.send = function (
+          this: XMLHttpRequest & { __aw12Url?: string },
+          body?: Document | XMLHttpRequestBodyInit | null,
+        ) {
+          if (
+            this.__aw12Url &&
+            this.__aw12Url.includes("/allocation/compute") &&
+            this.__aw12Url.includes("window=14d")
+          ) {
+            this.addEventListener(
+              "loadend",
+              () => {
+                Promise.resolve()
+                  .then(() => Promise.resolve())
+                  .then(() => {
+                    setTimeout(() => {
+                      requestAnimationFrame(() => requestAnimationFrame(() => resolveSettled?.()));
+                    }, 0);
+                  });
+              },
+              { once: true },
+            );
+          }
+          return origSend.call(this, body);
+        };
+      });
+
       await page.goto("/dashboard/2");
       await page.getByRole("button", { name: "Toggle filter options" }).click();
 
@@ -437,19 +541,13 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       await page.getByLabel("Window").selectOption("24h");
       await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible();
 
-      // R10: Release slow 14d response, await transport finish, then flush React's MessageChannel
-      // scheduler queue plus one paint frame (FIFO-ordered after AllocationService continuations and
-      // independent of whether a fixed consumer mutates the DOM) before arming test.fail().
       releaseSlow();
       const slowResp = await slowResponsePromise;
       await slowResp.finished();
       await page.evaluate(
         () =>
-          new Promise<void>((resolve) => {
-            const mc = new MessageChannel();
-            mc.port1.onmessage = () => requestAnimationFrame(() => resolve());
-            mc.port2.postMessage(null);
-          }),
+          (window as unknown as { __aw12StaleConsumerSettled: Promise<void> })
+            .__aw12StaleConsumerSettled,
       );
 
       // Arm expected failure ONLY for the precise post-stale application-state assertion

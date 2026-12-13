@@ -375,7 +375,7 @@
       "owner": "allocation-widgets-e2e",
       "status": "expected-failure",
       "expectedFailureTest": "e2e/allocation-widgets.spec.ts :: AW-12 (known product regression): late cancelled response must not clear newer table results",
-      "note": "Flushes React's MessageChannel scheduler queue plus one paint frame after slow 14d response finish (independent of whether a fixed consumer mutates the DOM) before arming test.fail(): late cancelled allocation response clears newer CostAllocationTable rows on main (6f832194)."
+      "note": "Reproduced on main (6f832194) in app/components/cost-allocation-table.tsx:215-224; isolated via test.fail() armed only after W3C XHR loadend + microtask/scheduler/rAF consumer settlement."
     },
     {
       "id": "CH-01",
@@ -411,12 +411,7 @@
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "charts-e2e",
-      "status": "partial",
-      "unresolvedSubcases": [
-        "Long-label and narrow-viewport tooltip wrapping across sibling chart renderers",
-        "Scheduled light/dark visual regression captures"
-      ],
-      "note": "Allocation Carbon chart tooltip series label and formatted currency value assertions pass; long-label/narrow sibling renderer and scheduled light/dark captures tracked as partial."
+      "status": "passing"
     },
     {
       "id": "RP-01",
@@ -672,7 +667,7 @@
       "unresolvedSubcases": [
         "Multidimensional grouped tooltip value conservation across Recharts hover interactions"
       ],
-      "note": "Exact $24/$22/$23/$21 CPU+RAM totals, CSV row conservation, and multidimensional grouped (namespace,cluster) stackedBar rendering + total conservation pass; Recharts hover tooltip conservation tracked as partial."
+      "note": "Exact $24/$22/$23/$21 CPU+RAM totals, CSV row conservation, and multidimensional grouped (namespace,cluster) 2-series stackedBar + pie sector counts and $100.00 total conservation pass; Recharts hover tooltip conservation tracked as partial."
     },
     {
       "id": "AL-09",
@@ -758,13 +753,11 @@
     {
       "id": "AS-08",
       "spec": "e2e/assets.spec.ts",
-      "testTitle": "AS-08: Assets widget handles HTTP 500 error and recovers on window change",
+      "testTitle": "AS-08: Assets widget handles HTTP 500 error, empty state, stale-response race, and recovers",
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "assets-e2e",
-      "status": "partial",
-      "unresolvedSubcases": ["Empty-assets response state", "Concurrent window-change race"],
-      "note": "HTTP 500 error banner and recovery on window change are covered; empty-state and concurrent race subcases tracked as partial."
+      "status": "passing"
     },
     {
       "id": "AS-09",

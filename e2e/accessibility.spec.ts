@@ -308,9 +308,10 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
     await expect(createBtn).toBeFocused();
   });
 
-  // R06 / SH-09 reproduced product defect: DashboardBuilder uses clickable <Tile onClick> without
-  // tabIndex/role/keyboard handlers for both Add Widget and widget-tile selection (Configure Widget).
-  test("SH-09 (known regression): DashboardBuilder Add Widget and widget-tile selection must be keyboard-reachable", async ({
+  // R06 / SH-09 reproduced product defect #1: DashboardBuilder Add Widget <Tile onClick> lacks
+  // tabIndex/role/keyboard handlers. Setup and Tab traversal run BEFORE test.fail() so only the
+  // reachability invariant is covered by the expected-failure marker.
+  test("SH-09 (known regression): DashboardBuilder Add Widget tile must be keyboard-reachable", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -319,11 +320,6 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
     const saveLayoutBtn = page.getByRole("button", { name: "Save Layout" });
     await expect(saveLayoutBtn).toBeVisible();
     await expect(page.getByText("Add Widget").first()).toBeVisible();
-
-    test.fail(
-      true,
-      "Reproduced on main (6f832194) in app/components/dashboard-builder.tsx:212: Add Widget and widget configuration <Tile onClick> elements lack tabIndex/role/onKeyDown and cannot be reached via Tab",
-    );
 
     await saveLayoutBtn.focus();
     let reachedAddWidgetTile = false;
@@ -341,7 +337,47 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
         break;
       }
     }
+
+    test.fail(
+      true,
+      "Reproduced on main (6f832194) in app/components/dashboard-builder.tsx:212: Add Widget <Tile onClick> lacks tabIndex/role/onKeyDown and cannot be reached via Tab",
+    );
     expect(reachedAddWidgetTile).toBe(true);
+  });
+
+  // R06 / SH-09 reproduced product defect #2: DashboardBuilder widget configuration <Tile onClick>
+  // lacks tabIndex/role/keyboard handlers so Configure Widget panel cannot be opened via keyboard.
+  test("SH-09 (known regression): DashboardBuilder widget configuration tile must be keyboard-activatable", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/dashboard/2");
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    const saveLayoutBtn = page.getByRole("button", { name: "Save Layout" });
+    await expect(saveLayoutBtn).toBeVisible();
+
+    await saveLayoutBtn.focus();
+    let openedConfigurePanel = false;
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      const isTile = await page.evaluate(() => {
+        const el = document.activeElement;
+        return Boolean(el && el.classList.contains("cds--tile"));
+      });
+      if (isTile) {
+        await page.keyboard.press("Enter");
+        openedConfigurePanel = await page
+          .getByRole("heading", { name: "Configure Widget" })
+          .isVisible();
+        if (openedConfigurePanel) break;
+      }
+    }
+
+    test.fail(
+      true,
+      "Reproduced on main (6f832194) in app/components/dashboard-builder.tsx:167: widget <Tile onClick> lacks tabIndex/role/onKeyDown and cannot open Configure Widget via keyboard",
+    );
+    expect(openedConfigurePanel).toBe(true);
   });
 
   // R06: Reproduce product keyboard bug where .v2-filter-panel--closed leaves collapsed filter

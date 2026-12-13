@@ -132,7 +132,10 @@ jobs:
 
           PROM_READY=false
           for i in $(seq 1 30); do
-            if curl -sf http://127.0.0.1:9090/-/ready >/dev/null; then
+            UP_JSON=$(curl -sf "http://127.0.0.1:9090/api/v1/query?query=up" || true)
+            if curl -sf http://127.0.0.1:9090/-/ready >/dev/null && \
+               echo "${UP_JSON}" | grep -q '"opencost"' && \
+               echo "${UP_JSON}" | grep -q '"value"'; then
               PROM_READY=true
               break
             fi
@@ -143,6 +146,11 @@ jobs:
             docker logs e2e-prometheus || true
             exit 1
           fi
+
+          docker run -d --name e2e-kube-mock --network opencost-e2e-net \
+            -v "${GITHUB_WORKSPACE}/e2e/stack/kube-mock.mjs:/app/kube-mock.mjs:ro" \
+            node:22-alpine \
+            node /app/kube-mock.mjs
 
           # R08 five-source disposable stack provisioning:
           # - integration-off: disables Cloud, Custom/External, and Inference explicitly.
@@ -185,7 +193,6 @@ jobs:
             fi
 
             EXTRA_ARGS=(
-              -v "${SEED_DIR}:/seed:ro"
               -e CONFIG_PATH=/seed
               -e CLOUD_COST_ENABLED=true
               -e AWS_ENDPOINT_URL_ATHENA=http://e2e-athena-mock:8080
@@ -199,7 +206,12 @@ jobs:
 
           docker run -d --name e2e-opencost --network opencost-e2e-net \
             -p 9003:9003 \
+            -v "${SEED_DIR}:/seed:ro" \
             -e PROMETHEUS_SERVER_ENDPOINT=http://e2e-prometheus:9090 \
+            -e CLUSTER_ID=seed-cluster \
+            -e KUBERNETES_PORT=tcp://e2e-kube-mock:8001 \
+            -e KUBECONFIG=/seed/kubeconfig \
+            -e KUBERNETES_RESOURCE_ACCESS=false \
             -e CLOUD_PROVIDER_API_KEY="" \
             "${EXTRA_ARGS[@]}" \
             ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e
@@ -242,7 +254,7 @@ jobs:
       - name: Tear down disposable stack containers
         if: always()
         run: |
-          docker rm -f e2e-opencost e2e-athena-mock e2e-prometheus || true
+          docker rm -f e2e-opencost e2e-athena-mock e2e-kube-mock e2e-prometheus || true
           docker network rm opencost-e2e-net || true
 
       - name: Upload stack diagnostics

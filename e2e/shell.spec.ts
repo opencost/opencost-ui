@@ -151,6 +151,7 @@ test.describe("Onboarding wizard (SH-05, SH-06)", () => {
     api,
   }) => {
     await page.goto("/dashboards");
+    await expect(page.getByRole("heading", { name: "Dashboards" })).toBeVisible();
     await expect(page.getByText("Welcome to OpenCost")).toBeHidden();
 
     await page.goto("/");

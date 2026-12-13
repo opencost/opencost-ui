@@ -23,7 +23,7 @@ function getYesterdayCompletedUtcWindow(): string {
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1, 0, 0, 0),
   );
   const start = y.toISOString().replace(".000Z", "Z");
-  const end = new Date(y.getTime() + 86_399_000).toISOString().replace(".000Z", "Z");
+  const end = new Date(y.getTime() + 86_400_000).toISOString().replace(".000Z", "Z");
   return `${start},${end}`;
 }
 
@@ -241,7 +241,7 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
       // FilterableWidgetHeader (#inference-trend-window) and its sibling SwitchableChart.
       const trendWidget = page
         .locator("#inference-trend-window")
-        .locator('xpath=ancestor::div[contains(@class,"w-full") and .//p[contains(text(),"Inference Cost Trend")]][1]');
+        .locator('xpath=ancestor::div[contains(@class,"w-full") and .//p[contains(text(),"AI Inference Costs")]][1]');
       await expect(trendWidget).toBeVisible();
       for (const [model] of entries.slice(0, 3)) {
         await expect(trendWidget.getByText(model).first()).toBeVisible();

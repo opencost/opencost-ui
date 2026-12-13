@@ -1,0 +1,16 @@
+# TODO(maintainer): replace @opencost/TODO-maintainers with the GitHub team or people who
+# should review changes to the paths below. GitHub reports the placeholder as an unknown
+# owner until it is replaced.
+#
+# Syntax: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Workflows, composite actions, Dependabot and templates
+/.github/**                         @opencost/TODO-maintainers
+
+# Container images
+/Dockerfile*                        @opencost/TODO-maintainers
+
+# nginx configuration, and the entrypoint that renders it at start
+/default.nginx.conf.template        @opencost/TODO-maintainers
+/nginx.conf                         @opencost/TODO-maintainers
+/docker-entrypoint.sh               @opencost/TODO-maintainers

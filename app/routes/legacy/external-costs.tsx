@@ -73,13 +73,13 @@ const ExternalCosts = () => {
       if (resp) setExternalCostData(resp);
       else setExternalCostData([]);
     } catch (e) {
-      const err = e as Error;
-      console.log(err);
+      const message = e instanceof Error ? e.message : String(e);
+      console.log(e);
       setErrors([
         {
           primary: "Failed to load report data",
           secondary:
-            err.message ||
+            message ||
             "Please open an Issue with OpenCost if problems persist.",
         },
       ]);
@@ -100,13 +100,13 @@ const ExternalCosts = () => {
       if (resp) setExternalCostTableData(resp);
       else setExternalCostTableData([]);
     } catch (e) {
-      const err = e as Error;
-      console.log(err);
+      const message = e instanceof Error ? e.message : String(e);
+      console.log(e);
       setErrors([
         {
           primary: "Failed to load report data",
           secondary:
-            err.message ||
+            message ||
             "Please open an Issue with OpenCost if problems persist.",
         },
       ]);

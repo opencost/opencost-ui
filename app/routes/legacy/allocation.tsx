@@ -232,8 +232,8 @@ const ReportsPage = () => {
         setAllocationData([]);
       }
     } catch (e) {
-      const err = e as Error;
-      if (err.message.indexOf("404") === 0) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (message.indexOf("404") === 0) {
         setErrors([
           {
             primary: "Failed to load report data",
@@ -246,7 +246,7 @@ const ReportsPage = () => {
           {
             primary: "Failed to load report data",
             secondary:
-              err.message ||
+              message ||
               "Please open an Issue on GitHub if problems persist.",
           },
         ]);

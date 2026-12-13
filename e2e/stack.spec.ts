@@ -136,10 +136,13 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
     await modal.getByRole("button", { name: "Create Report" }).click();
 
     if (!CLOUD_ENABLED) {
-      expect([200, 404, 501]).toContain(cloudResp.status());
       if (cloudResp.status() === 200) {
         const cloudJson = await cloudResp.json();
-        const sets = (cloudJson?.data?.sets ?? []) as Array<{
+        expect(
+          Array.isArray(cloudJson?.data?.sets),
+          "Disabled Cloud Cost 200 response must explicitly provide a data.sets array",
+        ).toBe(true);
+        const sets = cloudJson.data.sets as Array<{
           cloudCosts?: Record<string, unknown>;
         }>;
         const entryCount = sets.reduce(
@@ -147,6 +150,8 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
           0,
         );
         expect(entryCount, "Disabled Cloud Cost must return zero cloudCosts entries").toBe(0);
+      } else {
+        expect([404, 501]).toContain(cloudResp.status());
       }
       await expect(page.getByText(/No data|404|not found|Total:\s*\$0\.00/i).first()).toBeVisible({
         timeout: 15_000,
@@ -218,20 +223,39 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
       expect(apiInfTotal, "integration-on Inference must have non-zero total cost").toBeGreaterThan(0);
 
       await page.getByRole("button", { name: "Toggle filter options" }).first().click();
+      const yesterdayRespPromise = page.waitForResponse(
+        (resp) =>
+          resp.url().includes("/model/inferenceCost/timeseries") &&
+          resp.url().includes("window=yesterday") &&
+          resp.status() === 200,
+      );
       await page.locator("#inference-trend-window").selectOption("yesterday");
+      await yesterdayRespPromise;
+
+      // Scope reconciliation strictly to the Inference Cost Trend widget's Carbon tabular dataset
+      const trendWidget = page.locator("div").filter({ has: page.locator("#inference-trend-window") }).first();
       for (const [model] of entries.slice(0, 3)) {
-        await expect(page.getByText(model).first()).toBeVisible();
+        await expect(trendWidget.getByText(model).first()).toBeVisible();
       }
-      // Reconcile rendered Inference UI currency total against independent API sum
-      const totalEl = page.getByText(/\$[\d,]+\.\d{2}/).first();
-      await expect(totalEl).toBeVisible({ timeout: 15_000 });
-      const pageCurrencyMatches = (await page.locator("main").innerText()).match(/\$[\d,]+\.\d{2}/g) ?? [];
-      const parsedAmounts = pageCurrencyMatches.map((m) => Number(m.replace(/[$,]/g, "")));
-      const hasMatchingTotal = parsedAmounts.some((amt) => Math.abs(amt - apiInfTotal) <= 0.05);
+      const showTableBtn = trendWidget.locator('button[aria-label="Show as table"]').first();
+      await expect(showTableBtn).toBeVisible({ timeout: 15_000 });
+      await showTableBtn.click();
+      const tableDialog = page.getByRole("dialog", { name: "Tabular representation" });
+      await expect(tableDialog).toBeVisible();
+      const tableRows = tableDialog.locator("tbody tr");
+      const rowCount = await tableRows.count();
+      expect(rowCount).toBeGreaterThan(0);
+      let uiTrendSum = 0;
+      for (let i = 0; i < rowCount; i++) {
+        const valCell = await tableRows.nth(i).locator("td").last().innerText();
+        const num = Number(valCell.replace(/[$,\s]/g, ""));
+        if (Number.isFinite(num)) uiTrendSum += num;
+      }
       expect(
-        hasMatchingTotal,
-        `Expected UI to render Inference total ~$${apiInfTotal.toFixed(2)}, saw [${pageCurrencyMatches.join(", ")}]`,
-      ).toBe(true);
+        Math.abs(uiTrendSum - apiInfTotal),
+        `Expected Inference Cost Trend tabular sum $${uiTrendSum.toFixed(2)} to match API total $${apiInfTotal.toFixed(2)}`,
+      ).toBeLessThanOrEqual(0.05);
+      await page.keyboard.press("Escape");
     }
   });
 });

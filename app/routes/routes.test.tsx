@@ -148,6 +148,48 @@ describe("modern routes", () => {
   });
 
   it("filters, duplicates, shares, and deletes in DashboardListRoute and ReportsListRoute", async () => {
+    // R02: Seed conflicting owner/tag/visibility items so every filter predicate must discriminate
+    localStorage.setItem(
+      "opencost-dashboards-v2",
+      JSON.stringify([
+        {
+          id: "1",
+          name: "Home",
+          description: "Default home",
+          tags: ["overview"],
+          owner: "You",
+          starred: true,
+          widgets: [],
+        },
+        {
+          id: "2",
+          name: "Allocations",
+          description: "Allocations",
+          tags: ["allocation"],
+          owner: "You",
+          starred: false,
+          widgets: [],
+        },
+        {
+          id: "3",
+          name: "Cloud Cost",
+          description: "Cloud",
+          tags: ["cloud"],
+          owner: "You",
+          starred: false,
+          widgets: [],
+        },
+        {
+          id: "6",
+          name: "Alice Ops Board",
+          description: "Conflicting owner/tag board",
+          tags: ["ops"],
+          owner: "Alice",
+          starred: false,
+          widgets: [],
+        },
+      ]),
+    );
     const { unmount } = wrap(
       ["/dashboards"],
       <Routes>
@@ -164,12 +206,13 @@ describe("modern routes", () => {
     fireEvent.change(dashSearch, { target: { value: "" } });
     expect(screen.getByText("Allocations")).toBeInTheDocument();
 
-    // Exercise catalog filter selects (tag, scope, owner) with independent exact row membership assertions
+    // Exercise catalog filter selects (tag, scope, owner) with discriminating conflicting records
     const dashTable = within(screen.getByRole("table"));
     const dashSelects = screen.getAllByRole("combobox") as HTMLSelectElement[];
     fireEvent.change(dashSelects[0], { target: { value: "cloud" } });
     expect(dashTable.getByText("Cloud Cost")).toBeInTheDocument();
     expect(dashTable.queryByText("Home")).not.toBeInTheDocument();
+    expect(dashTable.queryByText("Alice Ops Board")).not.toBeInTheDocument();
     fireEvent.change(dashSelects[0], { target: { value: "all" } });
     expect(dashTable.getByText("Home")).toBeInTheDocument();
 
@@ -179,9 +222,13 @@ describe("modern routes", () => {
     fireEvent.change(dashSelects[1], { target: { value: "all" } });
     expect(dashTable.getByText("Cloud Cost")).toBeInTheDocument();
 
-    // Owner filter on Dashboards
+    // Discriminating owner filter on Dashboards (Alice vs You)
+    fireEvent.change(dashSelects[2], { target: { value: "Alice" } });
+    expect(dashTable.getByText("Alice Ops Board")).toBeInTheDocument();
+    expect(dashTable.queryByText("Cloud Cost")).not.toBeInTheDocument();
     fireEvent.change(dashSelects[2], { target: { value: "You" } });
     expect(dashTable.getByText("Cloud Cost")).toBeInTheDocument();
+    expect(dashTable.queryByText("Alice Ops Board")).not.toBeInTheDocument();
     fireEvent.change(dashSelects[2], { target: { value: "all" } });
 
     // Share (success writes /dashboards?share= + clipboard failure) & delete verifies specific ID removed
@@ -205,9 +252,78 @@ describe("modern routes", () => {
       id: string;
       name: string;
     }>;
-    expect(savedDashboards.map((d) => d.id)).toEqual(["1", "3", "4", "5"]);
+    expect(savedDashboards.map((d) => d.id)).toEqual(["1", "3", "6"]);
     unmount();
 
+    // Seed conflicting reports so tag, visibility, and owner predicates must each discriminate
+    localStorage.setItem(
+      "opencost-reports-v1",
+      JSON.stringify([
+        {
+          id: "rep-1",
+          name: "Namespace Cost Trend",
+          description: "Public cost report",
+          tags: ["cost"],
+          visibility: "public",
+          owner: "You",
+          favorite: false,
+          createdAt: "2026-01-01T00:00:00Z",
+          updatedAt: "2026-01-01T00:00:00Z",
+          query: {
+            layer: "allocation",
+            window: "7d",
+            aggregateBy: "namespace",
+            granularity: "day",
+            measures: ["totalCost"],
+            filters: [],
+            chartType: "stackedBar",
+            currency: "USD",
+          },
+        },
+        {
+          id: "rep-2",
+          name: "Cluster Cost Breakdown",
+          description: "Public cluster report",
+          tags: ["cost", "cluster"],
+          visibility: "public",
+          owner: "You",
+          favorite: false,
+          createdAt: "2026-01-01T00:00:00Z",
+          updatedAt: "2026-01-01T00:00:00Z",
+          query: {
+            layer: "allocation",
+            window: "7d",
+            aggregateBy: "cluster",
+            granularity: "day",
+            measures: ["totalCost"],
+            filters: [],
+            chartType: "stackedBar",
+            currency: "USD",
+          },
+        },
+        {
+          id: "rep-3",
+          name: "Alice Ops Report",
+          description: "Private ops report",
+          tags: ["ops"],
+          visibility: "private",
+          owner: "Alice",
+          favorite: false,
+          createdAt: "2026-01-01T00:00:00Z",
+          updatedAt: "2026-01-01T00:00:00Z",
+          query: {
+            layer: "allocation",
+            window: "7d",
+            aggregateBy: "namespace",
+            granularity: "day",
+            measures: ["totalCost"],
+            filters: [],
+            chartType: "stackedBar",
+            currency: "USD",
+          },
+        },
+      ]),
+    );
     wrap(
       ["/reports"],
       <Routes>
@@ -230,13 +346,26 @@ describe("modern routes", () => {
     const repSelects = screen.getAllByRole("combobox") as HTMLSelectElement[];
     fireEvent.change(repSelects[0], { target: { value: "cost" } });
     expect(screen.getByText("Namespace Cost Trend")).toBeInTheDocument();
+    expect(screen.queryByText("Alice Ops Report")).not.toBeInTheDocument();
+    fireEvent.change(repSelects[0], { target: { value: "ops" } });
+    expect(screen.getByText("Alice Ops Report")).toBeInTheDocument();
+    expect(screen.queryByText("Namespace Cost Trend")).not.toBeInTheDocument();
     fireEvent.change(repSelects[0], { target: { value: "all" } });
+
     fireEvent.change(repSelects[1], { target: { value: "private" } });
+    expect(screen.getByText("Alice Ops Report")).toBeInTheDocument();
     expect(screen.queryByText("Namespace Cost Trend")).not.toBeInTheDocument();
     fireEvent.change(repSelects[1], { target: { value: "public" } });
     expect(screen.getByText("Namespace Cost Trend")).toBeInTheDocument();
+    expect(screen.queryByText("Alice Ops Report")).not.toBeInTheDocument();
+    fireEvent.change(repSelects[1], { target: { value: "all" } });
+
+    fireEvent.change(repSelects[2], { target: { value: "Alice" } });
+    expect(screen.getByText("Alice Ops Report")).toBeInTheDocument();
+    expect(screen.queryByText("Namespace Cost Trend")).not.toBeInTheDocument();
     fireEvent.change(repSelects[2], { target: { value: "You" } });
     expect(screen.getByText("Namespace Cost Trend")).toBeInTheDocument();
+    expect(screen.queryByText("Alice Ops Report")).not.toBeInTheDocument();
     fireEvent.change(repSelects[2], { target: { value: "all" } });
 
     writeSpy.mockClear();
@@ -253,7 +382,7 @@ describe("modern routes", () => {
     const savedReports = JSON.parse(localStorage.getItem("opencost-reports-v1")!) as Array<{
       id: string;
     }>;
-    expect(savedReports.map((r) => r.id)).toEqual(["report-2"]);
+    expect(savedReports.map((r) => r.id)).toEqual(["rep-2", "rep-3"]);
   });
 
   it("supports ReportsList search, share import, and delete confirmation", () => {

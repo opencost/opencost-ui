@@ -54,18 +54,34 @@ test.describe("Read-only public demo smoke", () => {
     const forView = (view: string, pathPart: string) =>
       responses.filter((r) => r.view === view && r.url.includes(pathPart));
 
-    // 1. Home
+    // 1. Home — wait for correlated /model/allocation/compute and terminal summary render
     currentView = "home";
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+    await expect(
+      page.locator("tbody tr").first().or(page.getByText(/No allocation data|No data/i).first()),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect
+      .poll(() => forView("home", "/model/allocation/compute").length)
+      .toBeGreaterThan(0);
+    for (const r of forView("home", "/model/allocation/compute")) {
+      expect(r.status, `Unexpected Home Allocation status on ${r.url}`).toBe(200);
+      expect(Array.isArray(r.body?.data), `Expected Home array data on ${r.url}`).toBe(true);
+    }
 
-    // 2. Allocations (/dashboard/2) — request-correlated shape + terminal UI reconciliation
+    // 2. Allocations (/dashboard/2) — await terminal UI FIRST, then validate ALL correlated responses
     currentView = "allocations";
     await page.goto("/dashboard/2");
     await expect(page.getByRole("heading", { name: "Allocations" })).toBeVisible();
+
+    // Wait for terminal table state (Totals row or explicit empty state)
+    const totalsRow = page.locator("tbody tr", { hasText: "Totals" }).first();
+    const emptyAlloc = page.getByText("No allocation data available.");
+    await expect(totalsRow.or(emptyAlloc)).toBeVisible({ timeout: 15_000 });
     await expect
       .poll(() => forView("allocations", "/model/allocation/compute").length)
       .toBeGreaterThan(0);
+
     const allocResps = forView("allocations", "/model/allocation/compute");
     for (const r of allocResps) {
       expect(r.status, `Unexpected Allocation status on ${r.url}`).toBe(200);
@@ -79,11 +95,6 @@ test.describe("Read-only public demo smoke", () => {
         Object.values(s ?? {}).reduce((inner, row) => inner + (Number(row?.totalCost) || 0), 0),
       0,
     );
-
-    // Wait for terminal table state (Totals row or explicit empty state)
-    const totalsRow = page.locator("tbody tr", { hasText: "Totals" }).first();
-    const emptyAlloc = page.getByText("No allocation data available.");
-    await expect(totalsRow.or(emptyAlloc)).toBeVisible({ timeout: 15_000 });
 
     if (await totalsRow.isVisible()) {
       const uiTotal = parseCurrency(await totalsRow.locator("td").last().innerText());
@@ -106,42 +117,50 @@ test.describe("Read-only public demo smoke", () => {
       expect(sets.every((s) => Object.keys(s ?? {}).length === 0)).toBe(true);
     }
 
-    // 3. Cloud Cost (/dashboard/3) — validate ALL sibling responses + exact shape + terminal UI
+    // 3. Cloud Cost (/dashboard/3) — await terminal UI FIRST, then validate exact endpoint-specific envelopes
     currentView = "cloud";
     await page.goto("/dashboard/3");
     await expect(page.getByRole("heading", { name: "Cloud Cost" })).toBeVisible();
+    await expect(
+      page
+        .locator("table")
+        .first()
+        .or(page.getByText(/No cloud cost data|not enabled|404|error/i).first()),
+    ).toBeVisible({ timeout: 15_000 });
     await expect
       .poll(() => forView("cloud", "/model/cloudCost").length)
       .toBeGreaterThan(0);
+
     const cloudResps = forView("cloud", "/model/cloudCost");
     for (const r of cloudResps) {
       expect([200, 404, 501], `Unexpected Cloud Cost status on ${r.url}`).toContain(r.status);
       if (r.status === 200) {
-        expect(r.body?.data && typeof r.body.data === "object").toBe(true);
-        if (!r.url.includes("/status")) {
-          const cloudData = r.body?.data as { sets?: unknown };
-          expect(Array.isArray(cloudData.sets), `Expected data.sets array on ${r.url}`).toBe(true);
+        if (r.url.includes("/view/table") || r.url.includes("/view/graph")) {
+          expect(Array.isArray(r.body?.data), `Expected array data on ${r.url}`).toBe(true);
+        } else if (r.url.includes("/view/totals")) {
+          const totalsData = r.body?.data as { combined?: unknown } | undefined;
+          expect(
+            totalsData && typeof totalsData.combined === "object",
+            `Expected data.combined object on ${r.url}`,
+          ).toBe(true);
+        } else if (!r.url.includes("/status")) {
+          const cloudData = r.body?.data as { sets?: unknown } | undefined;
+          expect(Array.isArray(cloudData?.sets), `Expected data.sets array on ${r.url}`).toBe(true);
         }
       }
     }
-    const cloudDataResp = cloudResps.find((r) => !r.url.includes("/status")) ?? cloudResps[0];
-    if (cloudDataResp.status === 200) {
-      await expect(
-        page.locator("table").first().or(page.getByText(/No cloud cost data/i).first()),
-      ).toBeVisible({ timeout: 15_000 });
-    } else {
-      await expect(
-        page.getByText(/No cloud cost data|not enabled|404|error/i).first(),
-      ).toBeVisible({ timeout: 15_000 });
-    }
 
-    // 4. Infra Assets (/dashboard/4) — validate ALL responses + exact entry shape + terminal UI
+    // 4. Infra Assets (/dashboard/4) — await terminal UI FIRST, then validate ALL responses
     currentView = "assets";
     await page.goto("/dashboard/4");
     await expect(page.getByRole("heading", { name: "Infra Assets" })).toBeVisible();
+    await expect(
+      page.locator("tbody tr").first().or(page.getByText(/No asset data|No data/i).first()),
+    ).toBeVisible({ timeout: 15_000 });
     await expect
       .poll(() => forView("assets", "/model/assets").length)
       .toBeGreaterThan(0);
+
     const assetsResps = forView("assets", "/model/assets");
     for (const r of assetsResps) {
       expect(r.status, `Unexpected Assets status on ${r.url}`).toBe(200);
@@ -155,17 +174,22 @@ test.describe("Read-only public demo smoke", () => {
         }
       }
     }
-    await expect(
-      page.locator("tbody tr").first().or(page.getByText(/No asset data|No data/i).first()),
-    ).toBeVisible({ timeout: 15_000 });
 
-    // 5. AI Inference Costs (/dashboard/5) — validate ALL sibling endpoints + exact shape + terminal UI
+    // 5. AI Inference Costs (/dashboard/5) — await terminal UI FIRST, then validate ALL sibling endpoints
     currentView = "inference";
     await page.goto("/dashboard/5");
     await expect(page.getByRole("heading", { name: "AI Inference Costs" })).toBeVisible();
+    await expect(
+      page
+        .getByText("Inference cost tracking is not enabled on this OpenCost instance.")
+        .first()
+        .or(page.locator(".cds--cc--chart-wrapper, table").first())
+        .or(page.getByText(/No inference|No data/i).first()),
+    ).toBeVisible({ timeout: 15_000 });
     await expect
       .poll(() => forView("inference", "/model/inferenceCost/").length)
       .toBeGreaterThan(0);
+
     const infResps = forView("inference", "/model/inferenceCost/");
     for (const r of infResps) {
       expect([200, 501], `Unexpected Inference status on ${r.url}`).toContain(r.status);
@@ -180,15 +204,13 @@ test.describe("Read-only public demo smoke", () => {
           const data = r.body?.data as { inferenceCosts?: unknown } | undefined;
           expect(data && typeof data.inferenceCosts === "object").toBe(true);
         } else if (r.url.includes("/inferenceCost/timeseries")) {
-          expect(Array.isArray(r.body?.data)).toBe(true);
+          const data = r.body?.data as { inferenceCostSets?: unknown } | undefined;
+          expect(
+            Array.isArray(data?.inferenceCostSets),
+            `Expected data.inferenceCostSets array on ${r.url}`,
+          ).toBe(true);
         }
       }
-      await expect(
-        page
-          .locator(".cds--cc--chart-wrapper, table")
-          .first()
-          .or(page.getByText(/No inference|No data/i).first()),
-      ).toBeVisible({ timeout: 15_000 });
     }
 
     // 6. Both seeded reports + transient External Cost sampling (no Save)

@@ -52,10 +52,19 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
       "Total Cost",
       "Carbon (kg CO2e)",
     ]);
-    // Disk tab exports only Disk rows sorted descending by Total Cost (pvc-orders $8.50 first)
-    expect(parsed[1][0]).toBe("pvc-orders");
-    expect(parsed[1][3]).toBe("Disk");
-    expect(parsed[1][12]).toBe("8.5000");
+    // R05: Disk tab exports ALL 9 Disk rows in exact descending Total Cost order
+    const expectedDiskRows = [
+      ["pvc-orders", "Disk", "8.5000", "4.2500"],
+      ["pvc-vol-8", "Disk", "5.0000", "2.5000"],
+      ["pvc-vol-7", "Disk", "4.5000", "2.2500"],
+      ["pvc-vol-6", "Disk", "4.0000", "2.0000"],
+      ["pvc-vol-5", "Disk", "3.5000", "1.7500"],
+      ["pvc-vol-4", "Disk", "3.0000", "1.5000"],
+      ["pvc-vol-3", "Disk", "2.5000", "1.2500"],
+      ["pvc-vol-2", "Disk", "2.0000", "1.0000"],
+      ["pvc-vol-1", "Disk", "1.5000", "0.7500"],
+    ];
+    expect(parsed.slice(1).map((r) => [r[0], r[3], r[12], r[13]])).toEqual(expectedDiskRows);
 
     // R04: Parameterize all 6 Windows & all 8 Aggregate by options with discriminating rendered rows
     await api.install({

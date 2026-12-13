@@ -67,7 +67,7 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
         },
       },
     });
-    for (const win of ["24h", "14d", "lastweek"]) {
+    for (const win of ["today", "yesterday", "24h", "48h", "week", "14d", "lastweek"]) {
       await page.getByLabel("Date range").first().selectOption(win);
       await expect(page.getByText(`cloud-provider-${win}`).first()).toBeVisible();
     }

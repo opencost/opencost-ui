@@ -8,8 +8,8 @@
   "opencostApiPin": "ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e",
   "totalCases": 128,
   "statusSummary": {
-    "passing": 111,
-    "partial": 12,
+    "passing": 109,
+    "partial": 14,
     "unimplemented-product-gap": 2,
     "expected-failure": 2,
     "blocked-runner": 1
@@ -674,7 +674,11 @@
       "project": "ui-contract, ui-contract-chicago",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "allocation-reports-e2e",
-      "status": "passing"
+      "status": "partial",
+      "unresolvedSubcases": [
+        "Multidimensional grouped tooltip value conservation across Recharts hover interactions"
+      ],
+      "note": "Exact $24/$22/$23/$21 CPU+RAM totals and CSV row conservation pass; multidimensional Recharts tooltip hover conservation tracked as partial."
     },
     {
       "id": "AL-09",
@@ -981,7 +985,11 @@
       "project": "ui-contract, ui-contract-chicago",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "cloud-cost-e2e",
-      "status": "passing"
+      "status": "partial",
+      "unresolvedSubcases": [
+        "Cloud Cost report empty, malformed payload, and HTTP error recovery states"
+      ],
+      "note": "Cloud Cost report creation, autocomplete, and full parsed CSV export pass; empty/malformed/error-recovery subcases tracked as partial."
     },
     {
       "id": "CC-01",

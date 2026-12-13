@@ -292,6 +292,37 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
     const listCopiedUrl = await readCapturedClipboard(senderPage, browserName);
     expect(listCopiedUrl).toContain("/dashboards?share=");
 
+    // R03: Actually import the catalog-shared URL in a fresh receiver and verify complete payload preservation
+    const rxCatalogCtx = await browser.newContext();
+    const rxCatalogPage = await rxCatalogCtx.newPage();
+    await rxCatalogPage.addInitScript(() => {
+      window.localStorage.setItem("opencost-tutorial-wizard-completed", "1");
+    });
+    await api.trackPage(rxCatalogPage);
+    await rxCatalogPage.goto(listCopiedUrl);
+    await expect(rxCatalogPage.getByText("Shared 日本語 Board")).toBeVisible();
+    await rxCatalogPage.getByRole("button", { name: "Import Dashboard" }).click();
+    await expect(rxCatalogPage.getByRole("heading", { name: "Shared 日本語 Board" })).toBeVisible();
+    await rxCatalogPage.reload();
+    const catalogImportedBoard = await rxCatalogPage.evaluate(() => {
+      const all = JSON.parse(window.localStorage.getItem("opencost-dashboards-v2") || "[]");
+      return all.find((d: { name: string }) => d.name === "Shared 日本語 Board");
+    });
+    expect(catalogImportedBoard).toMatchObject({
+      name: "Shared 日本語 Board",
+      description: "Sender preserved description",
+      tags: ["café"],
+    });
+    expect(
+      catalogImportedBoard.widgets.map((w: { type: string; gridSize: string }) => [w.type, w.gridSize]),
+    ).toEqual([
+      ["summary-cards", "4"],
+      ["cloud-costs-chart", "2"],
+      ["summary-cards", "4"],
+      ["assets-visualization", "2"],
+    ]);
+    await rxCatalogCtx.close();
+
     // DB-14: Clipboard denial on BOTH detail view and catalog list view
     await senderPage.locator("table").getByRole("link", { name: "Shared 日本語 Board" }).click();
     await expect(senderPage.getByRole("heading", { name: "Shared 日本語 Board" })).toBeVisible();

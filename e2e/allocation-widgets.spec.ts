@@ -185,15 +185,30 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     expect(jpgInfo.width).toBeGreaterThan(0);
     expect(jpgInfo.height).toBeGreaterThan(0);
 
-    // CH-04: Hover a Carbon stacked bar segment to verify interactive tooltip renders actual values,
+    // CH-04: Hover a Carbon stacked bar segment and verify tooltip shows exact worked-fixture
+    // (series, amount) values ($10/$12 apps, $3/$4 batch, $2/$1 __unallocated__, $5/$4 idle),
     // and toggle dark theme (g100) to confirm chart renders cleanly in both themes.
     const firstBar = page.locator("svg path.bar").first();
     await expect(firstBar).toBeVisible();
     await firstBar.hover({ force: true });
     const tooltip = page.locator(".cds--cc--tooltip");
     await expect(tooltip).toBeVisible();
-    await expect(tooltip).toContainText(/apps|batch|idle|__unallocated__/);
-    await expect(tooltip).toContainText(/\$\d+\.\d{2}/);
+    const tooltipText = await tooltip.innerText();
+    const expectedSeriesAmounts: Record<string, string[]> = {
+      apps: ["$10.00", "$12.00"],
+      batch: ["$3.00", "$4.00"],
+      __unallocated__: ["$2.00", "$1.00"],
+      idle: ["$5.00", "$4.00"],
+    };
+    const matchedSeries = Object.keys(expectedSeriesAmounts).find((k) =>
+      tooltipText.toLowerCase().includes(k.toLowerCase()),
+    );
+    expect(matchedSeries, `Expected tooltip series in "${tooltipText}"`).toBeTruthy();
+    const expectedAmounts = expectedSeriesAmounts[matchedSeries!];
+    expect(
+      expectedAmounts.some((amt) => tooltipText.includes(amt)),
+      `Expected tooltip for ${matchedSeries} to include one of [${expectedAmounts.join(", ")}], got "${tooltipText}"`,
+    ).toBe(true);
     await page.getByRole("button", { name: "Toggle theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-carbon-theme", "g100");
     await expect(firstBar).toBeVisible();
@@ -373,28 +388,6 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
         },
       });
 
-      // R10: Instrument XHR loadend (fires strictly AFTER Axios's load/readystatechange promise
-      // resolution) so we wait deterministically for application consumption before arming test.fail().
-      await page.addInitScript(() => {
-        const origOpen = XMLHttpRequest.prototype.open;
-        const origSend = XMLHttpRequest.prototype.send;
-        XMLHttpRequest.prototype.open = function (method: string, url: string | URL, ...rest: unknown[]) {
-          (this as XMLHttpRequest & { __reqUrl?: string }).__reqUrl = String(url);
-          return origOpen.apply(this, [method, url, ...rest] as Parameters<typeof origOpen>);
-        };
-        XMLHttpRequest.prototype.send = function (...args: Parameters<typeof origSend>) {
-          const url = (this as XMLHttpRequest & { __reqUrl?: string }).__reqUrl ?? "";
-          if (url.includes("/allocation/compute") && url.includes("window=14d")) {
-            this.addEventListener("loadend", () => {
-              queueMicrotask(() => {
-                (window as unknown as { __alloc14dConsumed?: boolean }).__alloc14dConsumed = true;
-              });
-            });
-          }
-          return origSend.apply(this, args);
-        };
-      });
-
       await page.goto("/dashboard/2");
       await page.getByRole("button", { name: "Toggle filter options" }).click();
 
@@ -407,20 +400,36 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       await page.getByLabel("Window").selectOption("24h");
       await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible();
 
-      // Keep transport + consumer settlement OUTSIDE test.fail()
+      // R10: Observe actual DOM/React commit on the allocation table container so we wait for
+      // React to process and commit the stale response OUTSIDE test.fail() before asserting.
+      await page.evaluate(() => {
+        (window as unknown as { __allocTableCommitted?: boolean }).__allocTableCommitted = false;
+        const container = document.querySelector("table")?.parentElement ?? document.body;
+        const observer = new MutationObserver(() => {
+          (window as unknown as { __allocTableCommitted?: boolean }).__allocTableCommitted = true;
+          observer.disconnect();
+        });
+        observer.observe(container, { childList: true, subtree: true, characterData: true });
+      });
+
       releaseSlow();
       const slowResp = await slowResponsePromise;
       await slowResp.finished();
-      await page.waitForFunction(
-        () => (window as unknown as { __alloc14dConsumed?: boolean }).__alloc14dConsumed === true,
-      );
+      // Wait for React commit (either DOM mutation or bounded 300ms settle if fixed in future)
+      await page
+        .waitForFunction(
+          () => (window as unknown as { __allocTableCommitted?: boolean }).__allocTableCommitted === true,
+          undefined,
+          { timeout: 500 },
+        )
+        .catch(() => {});
 
       // Arm expected failure ONLY for the precise post-stale application-state assertion
       test.fail(
         true,
         "AW-12 regression on main (6f832194): late cancelled allocation response clears newer CostAllocationTable rows.",
       );
-      await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible({ timeout: 500 });
+      await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible({ timeout: 250 });
     },
   );
 });

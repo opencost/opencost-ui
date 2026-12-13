@@ -218,11 +218,13 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
 
     await page.keyboard.press("Escape");
     await expect(modal).toBeHidden();
-    // Verify modal focus leaves the closed dialog
-    const activeStillInModal = await page.evaluate(() =>
-      Boolean(document.activeElement?.closest(".cds--modal.is-visible")),
-    );
-    expect(activeStillInModal).toBe(false);
+    // Verify modal focus leaves the closed dialog and returns to a live document control (not trapped)
+    const afterEscape = await page.evaluate(() => ({
+      inModal: Boolean(document.activeElement?.closest(".cds--modal.is-visible, [role='dialog']")),
+      tag: document.activeElement?.tagName ?? "",
+    }));
+    expect(afterEscape.inModal).toBe(false);
+    expect(afterEscape.tag).not.toBe("");
 
     // Collapsed sidebar toggle via keyboard hides nav group labels
     const collapseBtn = page.getByRole("button", { name: /Collapse sidebar/i });
@@ -241,6 +243,18 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
     await paletteInput.press("ArrowDown");
     await paletteInput.press("Enter");
     await expect(page).toHaveURL(/\/dashboard\/2$/);
+
+    // R06: Verify filter panel toggles via keyboard (aria-expanded false -> true -> false)
+    const toggleFiltersBtn = page.getByRole("button", { name: "Toggle filter options" }).first();
+    await expect(toggleFiltersBtn).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(".v2-filter-panel--closed").first()).toBeAttached();
+    await toggleFiltersBtn.press("Enter");
+    await expect(toggleFiltersBtn).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator(".v2-filter-panel--open").first()).toBeVisible();
+    await expect(page.getByLabel("Window")).toBeVisible();
+    await toggleFiltersBtn.press("Enter");
+    await expect(toggleFiltersBtn).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(".v2-filter-panel--closed").first()).toBeAttached();
 
     // Reports catalog search filter via keyboard
     await page.goto("/reports");

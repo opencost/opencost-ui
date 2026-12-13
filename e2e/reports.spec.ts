@@ -307,6 +307,7 @@ test.describe("Reports catalog and lifecycle (RP-01..19)", () => {
       description: "Saved cloud query",
       tags: ["finops"],
       visibility: "private",
+      favorite: false,
       query: {
         layer: "cloudCost",
         window: "2026-02-01T00:00:00Z,2026-02-07T23:59:59Z",
@@ -314,9 +315,10 @@ test.describe("Reports catalog and lifecycle (RP-01..19)", () => {
         costMetric: "ListCost",
         chartType: "table",
         currency: "USD",
-        filters: [{ value: "AWS" }],
+        filters: [{ property: "accountID", value: "AWS" }],
       },
     });
+    expect(importedReport.query.granularity).toBeUndefined();
 
     // Clipboard denial fallback on report list view
     await senderPage.evaluate(() => {

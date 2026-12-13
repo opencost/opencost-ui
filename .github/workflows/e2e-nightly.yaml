@@ -56,11 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stack_mode: [integration-off, integration-on]
-    if: >-
-      github.event_name != 'workflow_dispatch' ||
-      github.event.inputs.stack_mode == '' ||
-      github.event.inputs.stack_mode == matrix.stack_mode
+        stack_mode: ${{ fromJSON(github.event_name == 'workflow_dispatch' && github.event.inputs.stack_mode != '' && format('["{0}"]', github.event.inputs.stack_mode) || '["integration-off","integration-on"]') }}
     env:
       STACK_MODE: ${{ matrix.stack_mode }}
     steps:

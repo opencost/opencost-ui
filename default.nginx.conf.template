@@ -78,8 +78,9 @@ server {
     listen [::]:${UI_PORT}${UI_LISTEN_SSL};
     # TLS settings for this listener and for an https:// API upstream. The
     # entrypoint writes them when TLS_CERT_FILE/TLS_KEY_FILE or
-    # API_SCHEME=https are set; otherwise the directory is empty.
-    include /etc/nginx/opencost-ui.d/*.conf;
+    # API_SCHEME=https are set; otherwise the directory is absent or empty,
+    # and this include matches no files.
+    include /etc/nginx/conf.d/opencost-ui.d/*.conf;
     resolver 127.0.0.1 valid=5s;
     location /healthz {
         access_log /dev/null;

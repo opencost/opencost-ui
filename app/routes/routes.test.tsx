@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import NotFoundRoute from "./$";
@@ -164,20 +164,22 @@ describe("modern routes", () => {
     fireEvent.change(dashSearch, { target: { value: "" } });
     expect(screen.getByText("Allocations")).toBeInTheDocument();
 
-    // Exercise catalog filter selects (tag, scope, owner) and verify row membership changes
+    // Exercise catalog filter selects (tag, scope, owner) with independent exact row membership assertions
+    const dashTable = within(screen.getByRole("table"));
     const dashSelects = screen.getAllByRole("combobox") as HTMLSelectElement[];
-    for (const sel of dashSelects) {
-      const opts = Array.from(sel.options ?? []);
-      if (opts.length > 1) {
-        const beforeCount = screen.getAllByRole("row").length;
-        fireEvent.change(sel, { target: { value: opts[1].value } });
-        expect(screen.getAllByRole("row").length).toBeLessThanOrEqual(beforeCount);
-        fireEvent.change(sel, { target: { value: opts[0].value } });
-        expect(screen.getAllByRole("row").length).toBe(beforeCount);
-      }
-    }
+    fireEvent.change(dashSelects[0], { target: { value: "cloud" } });
+    expect(dashTable.getByText("Cloud Cost")).toBeInTheDocument();
+    expect(dashTable.queryByText("Home")).not.toBeInTheDocument();
+    fireEvent.change(dashSelects[0], { target: { value: "all" } });
+    expect(dashTable.getByText("Home")).toBeInTheDocument();
 
-    // Share (success writes /dashboards?share= + clipboard failure) & delete verifies DOM + storage removal
+    fireEvent.change(dashSelects[1], { target: { value: "opencost" } });
+    expect(dashTable.getByText("Home")).toBeInTheDocument();
+    expect(dashTable.queryByText("Cloud Cost")).not.toBeInTheDocument();
+    fireEvent.change(dashSelects[1], { target: { value: "all" } });
+    expect(dashTable.getByText("Cloud Cost")).toBeInTheDocument();
+
+    // Share (success writes /dashboards?share= + clipboard failure) & delete verifies specific ID removed
     const writeSpy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     fireEvent.click(screen.getAllByRole("button", { name: "Share dashboard" })[1]);
     await waitFor(() => {
@@ -189,12 +191,16 @@ describe("modern routes", () => {
       expect(screen.getByText(/copy/i)).toBeInTheDocument();
     });
 
-    const beforeDashRows = screen.getAllByRole("row").length;
-    fireEvent.click(screen.getAllByRole("button", { name: "Delete dashboard" })[1]);
+    // Delete "Allocations" (id "2") and verify that exact dashboard is removed from table and storage
+    const allocRow = dashTable.getByText("Allocations").closest("tr")!;
+    fireEvent.click(allocRow.querySelector('button[aria-label="Delete dashboard"]')!);
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    expect(screen.getAllByRole("row").length).toBe(beforeDashRows - 1);
-    const savedDashboards = JSON.parse(localStorage.getItem("opencost-dashboards-v2")!) as Array<{ id: string }>;
-    expect(savedDashboards).toHaveLength(4);
+    expect(dashTable.queryByText("Allocations")).not.toBeInTheDocument();
+    const savedDashboards = JSON.parse(localStorage.getItem("opencost-dashboards-v2")!) as Array<{
+      id: string;
+      name: string;
+    }>;
+    expect(savedDashboards.map((d) => d.id)).toEqual(["1", "3", "4", "5"]);
     unmount();
 
     wrap(
@@ -216,28 +222,27 @@ describe("modern routes", () => {
       expect(screen.getByText("Namespace Cost Trend")).toBeInTheDocument();
     });
 
-    for (const sel of screen.getAllByRole("combobox") as HTMLSelectElement[]) {
-      const opts = Array.from(sel.options ?? []);
-      if (opts.length > 1) {
-        const beforeCount = screen.getAllByRole("row").length;
-        fireEvent.change(sel, { target: { value: opts[1].value } });
-        expect(screen.getAllByRole("row").length).toBeLessThanOrEqual(beforeCount);
-        fireEvent.change(sel, { target: { value: opts[0].value } });
-        expect(screen.getAllByRole("row").length).toBe(beforeCount);
-      }
-    }
+    const repSelects = screen.getAllByRole("combobox") as HTMLSelectElement[];
+    fireEvent.change(repSelects[1], { target: { value: "private" } });
+    expect(screen.queryByText("Namespace Cost Trend")).not.toBeInTheDocument();
+    fireEvent.change(repSelects[1], { target: { value: "public" } });
+    expect(screen.getByText("Namespace Cost Trend")).toBeInTheDocument();
 
     writeSpy.mockClear();
     fireEvent.click(screen.getAllByRole("button", { name: "Share report" })[0]);
     await waitFor(() => {
       expect(writeSpy).toHaveBeenCalledWith(expect.stringContaining("/reports?share="));
     });
-    const beforeRepRows = screen.getAllByRole("row").length;
-    fireEvent.click(screen.getAllByRole("button", { name: "Delete report" })[0]);
+    // Delete "Namespace Cost Trend" (report-1) and verify exact remaining ID in table and storage
+    const repTable = within(screen.getByRole("table"));
+    const nsRow = repTable.getByText("Namespace Cost Trend").closest("tr")!;
+    fireEvent.click(nsRow.querySelector('button[aria-label="Delete report"]')!);
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    expect(screen.getAllByRole("row").length).toBe(beforeRepRows - 1);
-    const savedReports = JSON.parse(localStorage.getItem("opencost-reports-v1")!) as Array<{ id: string }>;
-    expect(savedReports).toHaveLength(1);
+    expect(repTable.queryByText("Namespace Cost Trend")).not.toBeInTheDocument();
+    const savedReports = JSON.parse(localStorage.getItem("opencost-reports-v1")!) as Array<{
+      id: string;
+    }>;
+    expect(savedReports.map((r) => r.id)).toEqual(["report-2"]);
   });
 
   it("supports ReportsList search, share import, and delete confirmation", () => {

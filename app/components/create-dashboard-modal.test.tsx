@@ -36,10 +36,12 @@ describe("CreateDashboardModal", () => {
       target: { value: "  Team spend  " },
     });
 
-    // Cancel must not create or persist a dashboard
+    // Cancel must invoke onClose without creating or persisting a dashboard
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(onCreated).not.toHaveBeenCalled();
     expect(storage.getItem("opencost-dashboards-v2")).toBeNull();
+    onClose.mockClear();
 
     const tagInput = screen.getByLabelText("Tags");
     fireEvent.change(tagInput, { target: { value: "  prod  " } });
@@ -59,6 +61,7 @@ describe("CreateDashboardModal", () => {
 
     fireEvent.click(submit);
     expect(onCreated).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
     const createdId = onCreated.mock.calls[0][0] as string;
     const persisted = JSON.parse(storage.getItem("opencost-dashboards-v2")!) as Dashboard[];
     const created = persisted.find((d) => d.id === createdId);

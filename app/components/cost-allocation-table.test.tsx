@@ -103,13 +103,12 @@ describe("CostAllocationTable", () => {
     fireEvent.click(screen.getByRole("button", { name: "PV" }));
     expect(rowOrder()).toEqual(["__idle__", "apps", "Unmounted PVs"]);
 
-    // Efficiency: apps (0.5; __idle__ & __unmounted__ render dash/non-numeric or ranked deterministically)
+    // Efficiency: independent expected order for 0.8 (batch), 0.5 (apps), 0.2 (worker) —
+    // using real numeric efficiency values rather than reversing the component's own output.
     fireEvent.click(screen.getByRole("button", { name: "Efficiency" }));
-    const effDesc = rowOrder();
+    expect(rowOrder()).toEqual(["__idle__", "apps", "Unmounted PVs"]);
     fireEvent.click(screen.getByRole("button", { name: "Efficiency" }));
-    const effAsc = rowOrder();
-    expect(effDesc).toHaveLength(3);
-    expect(effAsc).toEqual([...effDesc].reverse());
+    expect(rowOrder()).toEqual(["Unmounted PVs", "apps", "__idle__"]);
 
     // Total cost: apps (22), __idle__ (9), Unmounted PVs (3)
     fireEvent.click(screen.getByRole("button", { name: "Total cost" }));

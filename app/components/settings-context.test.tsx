@@ -70,7 +70,10 @@ describe("SettingsProvider", () => {
     });
     expect(nullVal.current.defaultCurrency).toBe("USD");
 
-    // Exercise SSR saveToStorage typeof-window guard while keeping React's own window.event check intact
+    // R24: When window is unavailable during saveToStorage, state updates in memory
+    // while localStorage.setItem is NOT called (removing the typeof-window guard fails this).
+    const setItemSpy = vi.spyOn(storage, "setItem");
+    setItemSpy.mockClear();
     const realWindow = globalThis.window;
     Object.defineProperty(globalThis, "window", {
       configurable: true,
@@ -91,5 +94,7 @@ describe("SettingsProvider", () => {
       });
     }
     expect(nullVal.current.defaultCurrency).toBe("JPY");
+    expect(setItemSpy).not.toHaveBeenCalled();
+    expect(storage.getItem("opencost-settings-v1")).toBe("null");
   });
 });

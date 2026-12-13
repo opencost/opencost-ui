@@ -127,7 +127,10 @@ describe("ReportProvider", () => {
     });
     expect(emptyArr.current.reports).toHaveLength(2);
 
-    // Exercise SSR saveReportsToStorage typeof-window guard while keeping React's window.event intact
+    // R24: When window is unavailable during saveReportsToStorage, state updates in memory
+    // while localStorage.setItem is NOT called (removing the typeof-window guard fails this).
+    const setItemSpy = vi.spyOn(storage, "setItem");
+    setItemSpy.mockClear();
     const realWindow = globalThis.window;
     Object.defineProperty(globalThis, "window", {
       configurable: true,
@@ -148,5 +151,7 @@ describe("ReportProvider", () => {
       });
     }
     expect(emptyArr.current.reports).toHaveLength(1);
+    expect(setItemSpy).not.toHaveBeenCalled();
+    expect(storage.getItem("opencost-reports-v1")).toBe("[]");
   });
 });

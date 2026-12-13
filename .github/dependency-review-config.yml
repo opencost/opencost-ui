@@ -15,8 +15,6 @@ fail-on-scopes:
 # Licences allowed without review: Apache-2.0, and the licences on the CNCF
 # Allowlist License Policy:
 # https://github.com/cncf/foundation/blob/main/policies-guidance/allowed-third-party-license-policy.md
-# TODO(maintainer): confirm that this list matches the CNCF policy that the
-# project follows.
 allow-licenses:
   - Apache-2.0
   - 0BSD
@@ -41,10 +39,9 @@ allow-licenses:
 
 # Current dependencies whose licence is not in the list above. They are
 # exempt from the licence check so that updates to them do not fail it;
-# new dependencies are not.
-# TODO(maintainer): confirm that each is covered by a CNCF licence exception
-# (https://exceptions.cncf.io/), or replace it, and remove entries that are
-# no longer used.
+# new dependencies are not. CNCF licence exceptions are listed at
+# https://exceptions.cncf.io/. Remove an entry when its package is no longer
+# in package-lock.json.
 allow-dependencies-licenses:
   # OFL-1.1: IBM Plex fonts, bundled through @carbon/react
   - pkg:npm/@ibm/plex

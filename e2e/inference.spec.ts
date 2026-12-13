@@ -110,15 +110,31 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
     await expect(page.getByText("llama-3-70b").first()).toBeVisible();
     await expect(page.getByText("No tokens").first()).toBeVisible();
 
-    // Expand filters on the trend widget and scope assertions strictly to the owning trend card
+    // Expand filters on all three widgets upfront so sibling select values can be asserted
+    // while another widget holds a non-default selection.
     const trendCard = page
       .locator(".v2-widget-card")
       .filter({ has: page.locator("#inference-trend-window") })
       .first();
-    await page.getByRole("button", { name: "Toggle filter options" }).first().click();
+    const rateWidget = page.getByTestId("inference-cost-per-million");
+    const idleRanking = page.getByTestId("inference-idle-ranking");
+    const filterButtons = page.getByRole("button", { name: "Toggle filter options" });
+    await filterButtons.nth(0).click();
+    await filterButtons.nth(1).click();
+    await filterButtons.nth(2).click();
+
+    const trendWin = page.locator("#inference-trend-window");
+    const trendAgg = page.locator("#inference-trend-aggregate");
+    const rateWin = page
+      .locator("select[id*='cost-per-million'][id*='window'], select[id*='cpm'][id*='window']")
+      .first();
+    const rateAgg = page
+      .locator("select[id*='cost-per-million'][id*='aggregate'], select[id*='cpm'][id*='aggregate']")
+      .first();
+    const idleWin = page.locator("#inference-idle-window");
+    const idleAgg = page.locator("#inference-idle-aggregate");
 
     // All 8 Trend Windows with discriminating series keys inside the owning trend card
-    const trendWin = page.locator("#inference-trend-window");
     for (const [win, expectedKey, expectFetch] of [
       ["today", "m-today", true],
       ["yesterday", "m-yest", true],
@@ -141,10 +157,18 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
           .toBe(true);
       }
       await expect(trendCard.getByText(expectedKey).first()).toBeVisible();
+      if (win === "24h") {
+        // Active non-default Trend window (24h) must not alter sibling Rate or Idle widgets
+        await expect(rateWin).toHaveValue("7d");
+        await expect(idleWin).toHaveValue("7d");
+        await expect(rateWidget).toContainText("mistral-7b");
+        await expect(rateWidget).toContainText("$12.000");
+        await expect(idleRanking).toContainText("mistral-7b");
+        await expect(idleRanking).toContainText("$120.00 of $240.00");
+      }
     }
 
     // All 3 Aggregate-by options (note: returning to initial model_name may be served from service cache)
-    const trendAgg = page.locator("#inference-trend-aggregate");
     for (const [agg, expectedLabel, expectFetch] of [
       ["model_version", "v2.1", true],
       ["workload_type", "batch-infer", true],
@@ -162,6 +186,13 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
           .toBe(true);
       }
       await expect(trendCard.getByText(expectedLabel).first()).toBeVisible();
+      if (agg === "model_version") {
+        // Active non-default Trend aggregate (model_version) must not alter sibling Rate or Idle widgets
+        await expect(rateAgg).toHaveValue("model_name");
+        await expect(idleAgg).toHaveValue("model_name");
+        await expect(rateWidget).toContainText("mistral-7b");
+        await expect(idleRanking).toContainText("mistral-7b");
+      }
     }
 
     // All 4 Granularities (returning to initial day may be served from service cache)
@@ -211,17 +242,7 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
       await expect(trendMetric).toHaveValue(metric);
     }
 
-    const rateWidget = page.getByTestId("inference-cost-per-million");
-    const idleRanking = page.getByTestId("inference-idle-ranking");
-    // Sibling-selection isolation: changing Trend controls must not alter sibling Rate or Idle widgets
-    await expect(rateWidget).toContainText("mistral-7b");
-    await expect(rateWidget).toContainText("$12.000");
-    await expect(idleRanking).toContainText("mistral-7b");
-    await expect(idleRanking).toContainText("$120.00 of $240.00");
-
-    // Expand Cost per 1M Tokens filters and verify all 3 Tokens modes produce distinct rates
-    const filterButtons = page.getByRole("button", { name: "Toggle filter options" });
-    await filterButtons.nth(1).click();
+    // Verify all 3 Cost per 1M Tokens modes produce distinct rates
     const tokensMetric = page.locator("select[id*='cost-per-million'][id*='metric'], select[id*='cpm'][id*='metric']").first();
     await expect(rateWidget).toContainText("$12.000");
 
@@ -251,7 +272,6 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
     await rateBasis.selectOption("allocation");
     await expect(rateWidget).toContainText("$12.000");
 
-    const rateWin = page.locator("select[id*='cost-per-million'][id*='window'], select[id*='cpm'][id*='window']").first();
     await expect(rateWin).toBeVisible();
     for (const [win, expectedRate, expectFetch] of [
       ["today", "$12.000", true],
@@ -273,9 +293,16 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
           .toBe(true);
       }
       await expect(rateWidget).toContainText(expectedRate);
+      if (win === "24h") {
+        // Active non-default Rate window (24h) must not alter Trend or Idle widgets
+        await expect(trendWin).toHaveValue("7d");
+        await expect(idleWin).toHaveValue("7d");
+        await expect(trendCard.getByText("mistral-7b").first()).toBeVisible();
+        await expect(idleRanking).toContainText("mistral-7b");
+        await expect(idleRanking).toContainText("$120.00 of $240.00");
+      }
     }
 
-    const rateAgg = page.locator("select[id*='cost-per-million'][id*='aggregate'], select[id*='cpm'][id*='aggregate']").first();
     await expect(rateAgg).toBeVisible();
     for (const [agg, expectedKey] of [
       ["model_version", "v2.1"],
@@ -284,17 +311,16 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
     ] as const) {
       await rateAgg.selectOption(agg);
       await expect(rateWidget).toContainText(expectedKey);
+      if (agg === "model_version") {
+        // Active non-default Rate aggregate (model_version) must not alter Trend or Idle widgets
+        await expect(trendAgg).toHaveValue("model_name");
+        await expect(idleAgg).toHaveValue("model_name");
+        await expect(trendCard.getByText("mistral-7b").first()).toBeVisible();
+        await expect(idleRanking).toContainText("mistral-7b");
+      }
     }
 
-    // Sibling-selection isolation: changing Rate widget controls must not alter Trend or Idle widgets
-    await expect(trendCard.getByText("mistral-7b").first()).toBeVisible();
-    await expect(idleRanking).toContainText("mistral-7b");
-    await expect(idleRanking).toContainText("$120.00 of $240.00");
-
     // Exercise AI Inference Idle Cost widget all 8 windows, all 3 groupings, sort, and order controls
-    await filterButtons.nth(2).click();
-    const idleWin = page.locator("#inference-idle-window");
-    const idleAgg = page.locator("#inference-idle-aggregate");
     const idleSort = page.getByLabel("Sort by").first();
     const idleOrder = page.getByLabel("Order").first();
     const idleItems = idleRanking.locator("li");
@@ -333,6 +359,14 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
           ),
         ).toBe(true);
       }
+      if (win === "14d") {
+        // Active non-default Idle window (14d) must not alter Trend or Rate widgets
+        await expect(trendWin).toHaveValue("7d");
+        await expect(rateWin).toHaveValue("7d");
+        await expect(trendCard.getByText("mistral-7b").first()).toBeVisible();
+        await expect(rateWidget).toContainText("mistral-7b");
+        await expect(rateWidget).toContainText("$12.000");
+      }
     }
     for (const [agg, expectedKey] of [
       ["model_version", "v2.1"],
@@ -353,6 +387,13 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
               r.params.aggregate === agg,
           ),
         ).toBe(true);
+      }
+      if (agg === "workload_type") {
+        // Active non-default Idle aggregate (workload_type) must not alter Trend or Rate widgets
+        await expect(trendAgg).toHaveValue("model_name");
+        await expect(rateAgg).toHaveValue("model_name");
+        await expect(trendCard.getByText("mistral-7b").first()).toBeVisible();
+        await expect(rateWidget).toContainText("mistral-7b");
       }
     }
     await idleOrder.selectOption("asc");

@@ -136,6 +136,11 @@ export default function CloudCostTableWidget({
         }
       } finally {
         if (!cancelled) setLoading(false);
+        (
+          globalThis as {
+            __opencostCloudTableLoadSettled?: (window: string, cancelled: boolean) => void;
+          }
+        ).__opencostCloudTableLoadSettled?.(window, cancelled);
       }
     }
     load();

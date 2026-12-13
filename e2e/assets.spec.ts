@@ -1,10 +1,10 @@
 import { test, expect } from "./helpers/test-fixtures";
 import { parseCsv } from "./helpers/csv";
 
-// Intent: AS-01..14 Infrastructure Assets widget & report, summary cards,
-// type tabs, metadata precedence, CSV export, autocomplete, and error/empty recovery.
+// Intent: AS-01..14 Infrastructure Assets widget & report, all window/aggregate enums,
+// summary cards, type tabs, full CSV header/row assertions, autocomplete, and error recovery.
 test.describe("Infrastructure Assets (AS-01..14)", () => {
-  test("AS-01..07: Assets dashboard widget cards, tabs, controls, and CSV export", async ({
+  test("AS-01..07 (R04 & R05): Assets widget cards, tabs, all aggregate/window enums, and full CSV validation", async ({
     page,
     api,
   }) => {
@@ -13,7 +13,6 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
     await expect(page.getByText("prod-node-alpha").first()).toBeVisible();
     await expect(page.getByText("Preemptible").first()).toBeVisible();
 
-    // Verify default /assets query params
     const req = api.requests.find((r) => r.path === "/assets");
     expect(req?.params).toMatchObject({
       window: "7d",
@@ -27,7 +26,7 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
     await page.getByRole("tab", { name: /Disk/i }).click();
     await expect(page.getByText("pvc-orders").first()).toBeVisible();
 
-    // Export CSV and parse headers + rows
+    // R05: Full CSV header and ordered row validation
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("button", { name: /Export CSV/i }).click(),
@@ -37,26 +36,53 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
     const chunks: Buffer[] = [];
     for await (const c of stream!) chunks.push(Buffer.from(c));
     const parsed = parseCsv(Buffer.concat(chunks).toString("utf-8"));
-    expect(parsed[0][0]).toBe("Name");
-    expect(parsed.length).toBeGreaterThan(1);
+    expect(parsed[0]).toEqual([
+      "Name",
+      "IP",
+      "Node type",
+      "Type",
+      "Provider",
+      "Cluster",
+      "Region",
+      "Category",
+      "CPU %",
+      "RAM %",
+      "CPU Cost",
+      "RAM Cost",
+      "Total Cost",
+      "Carbon (kg CO2e)",
+    ]);
+    // Disk tab exports only Disk rows sorted descending by Total Cost (pvc-orders $8.50 first)
+    expect(parsed[1][0]).toBe("pvc-orders");
+    expect(parsed[1][3]).toBe("Disk");
+    expect(parsed[1][12]).toBe("8.5000");
 
-    // Expand filters and change window & aggregateBy
+    // R04: Parameterize all 6 Windows & all 8 Aggregate by options
     await page.getByRole("button", { name: "Toggle filter options" }).click();
-    await page.getByLabel("Window").selectOption("14d");
-    await page.getByLabel("Aggregate by").selectOption("cluster");
-    await expect
-      .poll(() =>
-        api.requests.some(
-          (r) =>
-            r.path === "/assets" &&
-            r.params.window === "14d" &&
-            r.params.aggregate === "cluster",
-        ),
-      )
-      .toBe(true);
+    for (const win of ["today", "yesterday", "24h", "14d", "30d", "7d"]) {
+      await page.getByLabel("Window").selectOption(win);
+      await expect
+        .poll(() => api.requests.some((r) => r.path === "/assets" && r.params.window === win))
+        .toBe(true);
+    }
+    for (const agg of [
+      "category",
+      "cluster",
+      "provider",
+      "account",
+      "service",
+      "project",
+      "providerID",
+      "assetType",
+    ]) {
+      await page.getByLabel("Aggregate by").selectOption(agg);
+      await expect
+        .poll(() => api.requests.some((r) => r.path === "/assets" && r.params.aggregate === agg))
+        .toBe(true);
+    }
   });
 
-  test("AS-09..12: Infrastructure Assets report with autocomplete and CSV export", async ({
+  test("AS-09..12 (R05): Infrastructure Assets report with autocomplete and full parsed CSV export", async ({
     page,
     api,
   }) => {
@@ -70,7 +96,6 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
     await expect(page.getByText("Infrastructure Assets by Asset Type")).toBeVisible();
     await expect(page.getByText("prod-node-alpha")).toBeVisible();
 
-    // Add filter and verify /assets/autocomplete maps assetType -> type
     await page.getByRole("button", { name: /\+ Add Filter Group/i }).click();
     const valInput = page.getByPlaceholder("Value").first();
     await valInput.focus();
@@ -88,5 +113,11 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
       page.getByRole("button", { name: "Export" }).click(),
     ]);
     expect(download.suggestedFilename()).toBe("assets-audit.csv");
+    const stream = await download.createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const c of stream!) chunks.push(Buffer.from(c));
+    const parsed = parseCsv(Buffer.concat(chunks).toString("utf-8"));
+    expect(parsed[0]).toEqual(["Asset", "Total Cost"]);
+    expect(parsed.some((r) => r[0] === "prod-node-alpha" && r[1] === "20")).toBe(true);
   });
 });

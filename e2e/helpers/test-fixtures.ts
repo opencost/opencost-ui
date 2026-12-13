@@ -9,19 +9,26 @@ export interface OpenCostFixtures {
   api: {
     requests: RecordedApiRequest[];
     unhandled: string[];
+    clear: () => void;
     install: (options?: ApiMockOptions) => Promise<{
       requests: RecordedApiRequest[];
       unhandled: string[];
     }>;
   };
   skipTutorialSeed: boolean;
+  /** Optional ISO timestamp to freeze browser Date before page startup (R09). */
+  fixedNow: string | null;
 }
 
 export const test = base.extend<OpenCostFixtures>({
   skipTutorialSeed: [false, { option: true }],
+  fixedNow: [null, { option: true }],
 
   api: [
-    async ({ page, skipTutorialSeed }, use, testInfo) => {
+    async ({ page, skipTutorialSeed, fixedNow }, use, testInfo) => {
+      if (fixedNow) {
+        await page.clock.install({ time: new Date(fixedNow) });
+      }
       if (!skipTutorialSeed) {
         await page.addInitScript(() => {
           window.localStorage.setItem("opencost-tutorial-wizard-completed", "1");
@@ -36,6 +43,9 @@ export const test = base.extend<OpenCostFixtures>({
         },
         get unhandled() {
           return state.unhandled;
+        },
+        clear() {
+          state.requests.length = 0;
         },
         async install(options?: ApiMockOptions) {
           await page.unroute("**/*");

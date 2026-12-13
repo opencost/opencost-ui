@@ -1,9 +1,10 @@
 import { test, expect } from "./helpers/test-fixtures";
+import { parseCsv } from "./helpers/csv";
 
 // Intent: CL-01..16 Cloud Cost combined widget, standalone table,
-// all 4 metrics, Item drill-down modal, and Cloud Cost reports with autocomplete.
+// all 4 metrics, all 6 breakdowns including Item modal, and Cloud Cost report with full CSV validation.
 test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
-  test("CL-01..09: combined widget & standalone table metrics, drill-down, and item modal", async ({
+  test("CL-01..09 (R04): all 4 Cost Metrics and all 6 Breakdowns send decoded params and update visible totals", async ({
     page,
     api,
   }) => {
@@ -12,12 +13,37 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
     await expect(page.getByText("$150.00").first()).toBeVisible();
     await expect(page.getByText("43%").first()).toBeVisible();
 
-    // Switch metric on first widget to ListCost (1.5x -> $225.00)
     await page.getByRole("button", { name: "Toggle filter options" }).first().click();
-    await page.getByLabel("Cost metric").first().selectOption("ListCost");
-    await expect(page.getByText("$225.00").first()).toBeVisible();
 
-    // Switch breakdown to Item and click web-prod-1 to open item modal
+    // All 4 Cost Metrics with distinct totals (1.0x=$150, 1.5x=$225, 1.2x=$180, 1.1x=$165)
+    for (const [metric, total] of [
+      ["ListCost", "$225.00"],
+      ["InvoicedCost", "$180.00"],
+      ["AmortizedCost", "$165.00"],
+      ["AmortizedNetCost", "$150.00"],
+    ]) {
+      await page.getByLabel("Cost metric").first().selectOption(metric);
+      await expect(page.getByText(total).first()).toBeVisible();
+      expect(
+        api.requests.some(
+          (r) => r.path === "/cloudCost/view/totals" && r.params.costMetric === metric,
+        ),
+      ).toBe(true);
+    }
+
+    // All 6 Breakdowns
+    for (const agg of ["accountID", "invoiceEntityID", "service", "category", "provider"]) {
+      await page.getByLabel("Breakdown").first().selectOption(agg);
+      await expect
+        .poll(() =>
+          api.requests.some(
+            (r) => r.path === "/cloudCost/view/table" && r.params.aggregate === agg,
+          ),
+        )
+        .toBe(true);
+    }
+
+    // Item breakdown & item modal
     await page.getByLabel("Breakdown").first().selectOption("item");
     await expect(page.getByText("web-prod-1").first()).toBeVisible();
     await page.getByText("web-prod-1").first().click();
@@ -27,7 +53,7 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
     await page.keyboard.press("Escape");
   });
 
-  test("CL-12..16: Cloud Cost report creation, autocomplete, chart modes, and CSV export", async ({
+  test("CL-12..16 (R05): Cloud Cost report creation, autocomplete, and full parsed CSV export", async ({
     page,
     api,
   }) => {
@@ -41,21 +67,27 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
     await expect(page.getByText("Cloud Cost by Provider")).toBeVisible();
     await expect(page.getByText("$150.00").first()).toBeVisible();
 
-    // Add filter and verify /cloudCost/autocomplete
     await page.getByRole("button", { name: /\+ Add Filter Group/i }).click();
     const valInput = page.getByPlaceholder("Value").first();
     await valInput.focus();
     await expect(page.getByRole("button", { name: "AWS" })).toBeVisible();
     await page.getByRole("button", { name: "AWS" }).click();
 
-    expect(
-      api.requests.some((r) => r.path === "/cloudCost/autocomplete"),
-    ).toBe(true);
+    expect(api.requests.some((r) => r.path === "/cloudCost/autocomplete")).toBe(true);
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("button", { name: "Export" }).click(),
     ]);
     expect(download.suggestedFilename()).toBe("cloud-report.csv");
+    const stream = await download.createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const c of stream!) chunks.push(Buffer.from(c));
+    const parsed = parseCsv(Buffer.concat(chunks).toString("utf-8"));
+    expect(parsed[0]).toEqual(["Provider", "AmortizedNetCost"]);
+    expect(parsed.slice(1)).toEqual([
+      ["AWS", "100"],
+      ["GCP", "50"],
+    ]);
   });
 });

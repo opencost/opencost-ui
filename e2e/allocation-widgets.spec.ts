@@ -1,8 +1,9 @@
 import { test, expect } from "./helpers/test-fixtures";
-import { parseCsv } from "./helpers/csv";
+import { inspectImageBytes, parseCsv } from "./helpers/csv";
 
 // Intent: AW-01..12 & CH-01..04 Allocation dashboard widgets, $41/$32/$38/$29
-// worked arithmetic, real Carbon charts, toolbar table/CSV export, drill-down, pagination, and races.
+// worked arithmetic, all window/granularity enums, mandatory Carbon chart table/CSV/PNG
+// exports, legend toggles, 57-row pagination, drill-down, and synchronized AW-12 race.
 test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () => {
   test("AW-01, AW-05, AW-06, AW-08: Home summary and Allocations table reconcile $41/$32/$38/$29", async ({
     page,
@@ -11,7 +12,6 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     await page.goto("/dashboard/2");
     await expect(page.getByRole("heading", { name: "Allocations" })).toBeVisible();
 
-    // $41.00 total with both idle and unallocated on
     await expect(page.getByText("$41.00").first()).toBeVisible();
     const initialReq = api.requests.find((r) => r.path === "/allocation/compute");
     expect(initialReq?.params).toMatchObject({
@@ -21,59 +21,132 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       includeIdle: "true",
     });
 
-    // Expand shared filter options on chart
     await page.getByRole("button", { name: "Toggle filter options" }).click();
 
-    // Unallocated off -> $38.00
     await page.getByLabel("Include unallocated costs").uncheck();
     await expect(page.getByText("$38.00").first()).toBeVisible();
 
-    // Idle off + unallocated off -> $29.00
     await page.getByLabel("Include idle costs").uncheck();
     await expect(page.getByText("$29.00").first()).toBeVisible();
 
-    // Idle off + unallocated on -> $32.00
     await page.getByLabel("Include unallocated costs").check();
     await expect(page.getByText("$32.00").first()).toBeVisible();
   });
 
-  test("AW-03, AW-07, CH-01, CH-03: window/granularity requests, bar/line toggle, and Carbon chart Show as table + CSV", async ({
+  test("AW-03 (R04): every Window and Granularity enum sends exact decoded query params and updates visible result", async ({
     page,
     api,
+  }) => {
+    await api.install({
+      overrides: {
+        "/allocation/compute": async (req, route) => {
+          const label = `ns-${req.params.window}-${req.params.accumulate}`;
+          await route.fulfill({
+            status: 200,
+            json: {
+              code: 200,
+              data: [
+                {
+                  [label]: {
+                    name: label,
+                    window: { start: "2026-12-10T00:00:00Z" },
+                    minutes: 60,
+                    cpuCost: 10,
+                    ramCost: 5,
+                    totalCost: 15,
+                  },
+                },
+              ],
+            },
+          });
+        },
+      },
+    });
+
+    await page.goto("/dashboard/2");
+    await expect(page.getByRole("cell", { name: "ns-7d-day" })).toBeVisible();
+    await page.getByRole("button", { name: "Toggle filter options" }).click();
+
+    for (const win of ["today", "yesterday", "24h", "48h", "week", "lastweek", "14d", "7d"]) {
+      await page.getByLabel("Window").selectOption(win);
+      await expect(page.getByRole("cell", { name: `ns-${win}-day` })).toBeVisible();
+    }
+
+    for (const gran of ["hour", "week", "weeknow", "month", "quarter", "all", "day"]) {
+      await page.getByLabel("Granularity").selectOption(gran);
+      await expect(page.getByRole("cell", { name: `ns-7d-${gran}` })).toBeVisible();
+    }
+
+    expect(api.unhandled).toEqual([]);
+  });
+
+  test("AW-07, CH-01, CH-02, CH-03, CH-04 (R05): mandatory Carbon chart mode, legend, Show as table, CSV, and PNG signature/dimensions", async ({
+    page,
   }) => {
     await page.goto("/dashboard/2");
     await expect(page.getByText("$41.00").first()).toBeVisible();
 
-    // Toggle Bar -> Line -> Bar
+    // Bar -> Line -> Bar preserves data
     await page.getByRole("button", { name: "Line chart" }).click();
     await page.getByRole("button", { name: "Bar chart" }).click();
 
-    // Change Window and Granularity and verify decoded query params
-    await page.getByRole("button", { name: "Toggle filter options" }).click();
-    await page.getByLabel("Window").selectOption("14d");
-    await page.getByLabel("Granularity").selectOption("week");
-    await expect
-      .poll(() =>
-        api.requests.some(
-          (r) =>
-            r.path === "/allocation/compute" &&
-            r.params.window === "14d" &&
-            r.params.accumulate === "week",
-        ),
-      )
-      .toBe(true);
+    // CH-04: Clicking a Carbon legend item solos that series (deactivating sibling series)
+    // and clicking it again restores all series.
+    const appsLegendItem = page.locator(".legend-item", { hasText: "apps" }).first();
+    const batchLegendCheckbox = page
+      .locator(".legend-item", { hasText: "batch" })
+      .first()
+      .locator('[role="checkbox"]')
+      .first();
+    await expect(batchLegendCheckbox).toHaveAttribute("aria-checked", "true");
+    await appsLegendItem.click();
+    await expect(batchLegendCheckbox).toHaveAttribute("aria-checked", "false");
+    await appsLegendItem.click();
+    await expect(batchLegendCheckbox).toHaveAttribute("aria-checked", "true");
 
-    // CH-01 / CH-03: Real Carbon chart toolbar Show as table & Export to CSV
-    const moreBtn = page.getByRole("button", { name: /More options/i }).last();
-    if (await moreBtn.isVisible()) {
-      await moreBtn.click();
-      const showTable = page.getByRole("menuitem", { name: /Show as table/i });
-      if (await showTable.isVisible()) {
-        await showTable.click();
-        await expect(page.getByText(/Tabular representation/i)).toBeVisible();
-        await page.keyboard.press("Escape");
-      }
-    }
+    // CH-01 & CH-03: Mandatory Carbon toolbar Show as table + CSV + Export as PNG
+    const showAsTableBtn = page
+      .locator('.cds--cc--toolbar button[aria-label="Show as table"]')
+      .first();
+    await expect(showAsTableBtn).toBeVisible();
+    await showAsTableBtn.click();
+    const tableModal = page.getByRole("dialog", { name: "Tabular representation" });
+    await expect(tableModal).toBeVisible();
+    await expect(tableModal.getByRole("row", { name: /apps.*12\/10.*10/ })).toBeVisible();
+    await expect(tableModal.getByRole("row", { name: /apps.*12\/11.*12/ })).toBeVisible();
+
+    // Download CSV from inside Carbon table modal and parse it
+    const [csvDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      tableModal.getByRole("button", { name: /Download as CSV/i }).click(),
+    ]);
+    const csvStream = await csvDownload.createReadStream();
+    const csvBufs: Buffer[] = [];
+    for await (const c of csvStream!) csvBufs.push(Buffer.from(c));
+    const parsed = parseCsv(Buffer.concat(csvBufs).toString("utf-8"));
+    expect(parsed.length).toBeGreaterThan(1);
+    expect(parsed.some((r) => r.includes("apps"))).toBe(true);
+    await tableModal.getByRole("button", { name: /close modal/i }).click();
+
+    // CH-03: Export as PNG and validate PNG signature + nonzero dimensions
+    const chartToolbarMore = page
+      .locator('.cds--cc--toolbar button[aria-label="More options"]')
+      .first();
+    await expect(chartToolbarMore).toBeVisible();
+    await chartToolbarMore.click();
+    const [pngDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: /Export as PNG|Export to PNG/i }).or(
+        page.getByRole("menuitem", { name: /Export as PNG|Export to PNG/i }),
+      ).first().click(),
+    ]);
+    const pngStream = await pngDownload.createReadStream();
+    const pngBufs: Buffer[] = [];
+    for await (const c of pngStream!) pngBufs.push(Buffer.from(c));
+    const pngInfo = inspectImageBytes(Buffer.concat(pngBufs));
+    expect(pngInfo.format).toBe("png");
+    expect(pngInfo.width).toBeGreaterThan(0);
+    expect(pngInfo.height).toBeGreaterThan(0);
   });
 
   test("AW-09 & AW-10: 57-row pagination, sorting, and Namespace -> Controller Kind drill-down", async ({
@@ -123,13 +196,11 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     await page.goto("/dashboard/2");
     await expect(page.getByRole("cell", { name: "ns-01" })).toBeVisible();
 
-    // Navigate to page 2 (rows 26..50) and page 3 (rows 51..57)
     await page.getByRole("button", { name: /^Next/i }).click();
     await expect(page.getByRole("cell", { name: "ns-26" })).toBeVisible();
     await page.getByRole("button", { name: /^Next/i }).click();
     await expect(page.getByRole("cell", { name: "ns-51" })).toBeVisible();
 
-    // Drill down on ns-51 -> controllerKind (click the interactive link span inside the cell)
     await page.getByRole("cell", { name: "ns-51" }).getByText("ns-51").click();
     await expect(page.getByRole("cell", { name: "deployment" })).toBeVisible();
     expect(
@@ -180,80 +251,82 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible();
   });
 
-  test("AW-12 (known product regression): late cancelled response must not clear newer table results", async ({
-    page,
-    api,
-  }) => {
-    // Tracked known product gap from AW-12: older cancelled allocation
-    // request clears newer table results when it resolves late.
-    test.fail(true, "AW-12 known product gap: late cancelled response clears newer allocation table results");
+  // R10: Synchronize slow 14d request start & completion before asserting post-stale state.
+  // Known product regression (AW-12): late cancelled response clears newer table results.
+  test.fail(
+    "AW-12 (known product regression): late cancelled response must not clear newer table results",
+    async ({ page, api }) => {
+      let markSlowStarted!: () => void;
+      const slowStarted = new Promise<void>((r) => {
+        markSlowStarted = r;
+      });
+      let releaseSlow!: () => void;
+      const slowGate = new Promise<void>((r) => {
+        releaseSlow = r;
+      });
 
-    let releaseSlow!: () => void;
-    const slowGate = new Promise<void>((r) => {
-      releaseSlow = r;
-    });
-
-    await api.install({
-      overrides: {
-        "/allocation/compute": async (req, route) => {
-          if (req.params.window === "14d") {
-            await slowGate;
-            await route.fulfill({
-              status: 200,
-              json: {
-                code: 200,
-                data: [
-                  {
-                    stale: {
-                      name: "stale-ns",
-                      totalCost: 999,
-                      window: { start: "2026-12-10T00:00:00Z" },
+      await api.install({
+        overrides: {
+          "/allocation/compute": async (req, route) => {
+            if (req.params.window === "14d") {
+              markSlowStarted();
+              await slowGate;
+              await route.fulfill({
+                status: 200,
+                json: {
+                  code: 200,
+                  data: [
+                    {
+                      stale: {
+                        name: "stale-ns",
+                        totalCost: 999,
+                        window: { start: "2026-12-10T00:00:00Z" },
+                      },
                     },
-                  },
-                ],
-              },
-            });
-            return;
-          }
-          if (req.params.window === "24h") {
-            await route.fulfill({
-              status: 200,
-              json: {
-                code: 200,
-                data: [
-                  {
-                    fresh: {
-                      name: "fresh-ns",
-                      totalCost: 15,
-                      window: { start: "2026-12-10T00:00:00Z" },
+                  ],
+                },
+              });
+              return;
+            }
+            if (req.params.window === "24h") {
+              await route.fulfill({
+                status: 200,
+                json: {
+                  code: 200,
+                  data: [
+                    {
+                      fresh: {
+                        name: "fresh-ns",
+                        totalCost: 15,
+                        window: { start: "2026-12-10T00:00:00Z" },
+                      },
                     },
-                  },
-                ],
-              },
-            });
-            return;
-          }
-          await route.fulfill({ status: 200, json: { code: 200, data: [] } });
+                  ],
+                },
+              });
+              return;
+            }
+            await route.fulfill({ status: 200, json: { code: 200, data: [] } });
+          },
         },
-      },
-    });
+      });
 
-    await page.goto("/dashboard/2");
-    await page.getByRole("button", { name: "Toggle filter options" }).click();
-    await page.getByLabel("Window").selectOption("14d");
-    await page.getByLabel("Window").selectOption("24h");
-    await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible();
-    releaseSlow();
-    await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible({ timeout: 2000 });
-  });
+      await page.goto("/dashboard/2");
+      await page.getByRole("button", { name: "Toggle filter options" }).click();
 
-  // Keep parseCsv imported check for toolbar export utility coverage
-  test("CSV parser handles quotes, commas, Unicode, and newlines", () => {
-    const rows = parseCsv('Namespace,Total Cost\n"team, ""α""",24.5\n"line1\nline2",10');
-    expect(rows).toEqual([
-      ["Namespace", "Total Cost"],
-      ['team, "α"', "24.5"],
-      ["line1\nline2", "10"],
-    ]);
-  });
+      const slowResponsePromise = page.waitForResponse(
+        (res) => res.url().includes("/allocation/compute") && res.url().includes("window=14d"),
+      );
+      await page.getByLabel("Window").selectOption("14d");
+      await slowStarted;
+
+      await page.getByLabel("Window").selectOption("24h");
+      await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible();
+
+      releaseSlow();
+      await slowResponsePromise;
+      // Known defect: cancelled branch clears table so fresh-ns disappears after 14d resolves
+      await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible({ timeout: 1500 });
+    },
+  );
 });

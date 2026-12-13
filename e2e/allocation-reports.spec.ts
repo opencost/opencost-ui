@@ -2,7 +2,7 @@ import { test, expect } from "./helpers/test-fixtures";
 import { parseCsv } from "./helpers/csv";
 
 // Intent: AL-01..10 Allocation reports: $24/$22/$23/$21 worked arithmetic,
-// multi-measure, multi-grouping, filter autocomplete & escaping, chart modes, error recovery, and CSV.
+// all 8 measures, all 7 granularities, ordered multi-groupings, autocomplete, error recovery, and CSV.
 test.describe("Allocation reports (AL-01..10)", () => {
   test("AL-01, AL-03, AL-05, AL-10: $24/$22/$23/$21 CPU+RAM reconciliation and CSV export", async ({
     page,
@@ -10,10 +10,8 @@ test.describe("Allocation reports (AL-01..10)", () => {
   }) => {
     await page.goto("/report/report-1");
     await expect(page.getByText("Total Cost by Namespace")).toBeVisible();
-    // Total Cost alone = $30.00
     await expect(page.getByText("$30.00").first()).toBeVisible();
 
-    // Switch Measure 1 to CPU Cost and add RAM Cost -> $24.00
     const measure1 = page.locator("select").filter({ hasText: "Total Cost" }).first();
     await measure1.selectOption("cpuCost");
     await page.getByRole("button", { name: /\+ Add Measure/i }).click();
@@ -23,19 +21,15 @@ test.describe("Allocation reports (AL-01..10)", () => {
     await expect(page.getByText("CPU Cost, RAM Cost by Namespace")).toBeVisible();
     await expect(page.getByText("$24.00").first()).toBeVisible();
 
-    // Idle off -> $22.00
     await page.getByLabel("Include idle costs").uncheck();
     await expect(page.getByText("$22.00").first()).toBeVisible();
 
-    // Both off -> $21.00
     await page.getByLabel("Include unallocated costs").uncheck();
     await expect(page.getByText("$21.00").first()).toBeVisible();
 
-    // Idle on, unallocated off -> $23.00
     await page.getByLabel("Include idle costs").check();
     await expect(page.getByText("$23.00").first()).toBeVisible();
 
-    // Export CSV and verify raw numeric amounts
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("button", { name: "Export" }).click(),
@@ -58,7 +52,77 @@ test.describe("Allocation reports (AL-01..10)", () => {
     ).toBe(true);
   });
 
-  test("AL-02, AL-06, AL-07, AL-09: granularity, filter autocomplete, error state, and recovery", async ({
+  test("AL-02, AL-03, AL-04 (R04): every Measure, Granularity, and ordered multi-grouping sends exact decoded params", async ({
+    page,
+    api,
+  }) => {
+    await api.install({
+      overrides: {
+        "/allocation/compute": async (req, route) => {
+          const metrics = req.params.metrics || "totalCost";
+          const agg = req.params.aggregate || "namespace";
+          const acc = req.params.accumulate || "day";
+          const rowName = `${agg}-${acc}-${metrics}`;
+          await route.fulfill({
+            status: 200,
+            json: {
+              code: 200,
+              data: [
+                {
+                  [rowName]: {
+                    name: rowName,
+                    window: { start: "2026-12-10T00:00:00Z" },
+                    totalCost: 100,
+                    cpuCost: 11,
+                    gpuCost: 22,
+                    ramCost: 33,
+                    pvCost: 44,
+                    networkCost: 55,
+                    sharedCost: 66,
+                    externalCost: 77,
+                  },
+                },
+              ],
+            },
+          });
+        },
+      },
+    });
+
+    await page.goto("/report/report-1");
+    await expect(page.getByRole("cell", { name: "namespace-day-totalCost" })).toBeVisible();
+
+    const measureSelect = page.locator("select").filter({ hasText: "Total Cost" }).first();
+    for (const [m, expected] of [
+      ["cpuCost", "$11.00"],
+      ["gpuCost", "$22.00"],
+      ["ramCost", "$33.00"],
+      ["pvCost", "$44.00"],
+      ["networkCost", "$55.00"],
+      ["sharedCost", "$66.00"],
+      ["externalCost", "$77.00"],
+      ["totalCost", "$100.00"],
+    ]) {
+      await measureSelect.selectOption(m);
+      await expect(page.getByRole("cell", { name: `namespace-day-${m}` })).toBeVisible();
+      await expect(page.getByText(expected).first()).toBeVisible();
+    }
+
+    const granSelect = page.locator("select").filter({ hasText: "Whole window" }).first();
+    for (const gran of ["hour", "week", "weeknow", "month", "quarter", "all", "day"]) {
+      await granSelect.selectOption(gran);
+      await expect(page.getByRole("cell", { name: `namespace-${gran}-totalCost` })).toBeVisible();
+    }
+
+    // AL-04: Add second grouping -> ordered aggregate=namespace,cluster
+    await page.getByRole("button", { name: /\+ Add Grouping/i }).click();
+    await expect(
+      page.getByRole("cell", { name: "namespace,cluster-day-totalCost" }),
+    ).toBeVisible();
+    expect(api.unhandled).toEqual([]);
+  });
+
+  test("AL-06, AL-07, AL-09: filter autocomplete, error state, and recovery", async ({
     page,
     api,
   }) => {
@@ -93,7 +157,6 @@ test.describe("Allocation reports (AL-01..10)", () => {
     await page.goto("/report/report-1");
     await expect(page.getByRole("cell", { name: "cluster-east/apps" })).toBeVisible();
 
-    // Add Filter Group and pick suggestion from /allocation/autocomplete
     await page.getByRole("button", { name: /\+ Add Filter Group/i }).click();
     const filterInput = page.getByPlaceholder("Value").first();
     await filterInput.focus();
@@ -109,7 +172,6 @@ test.describe("Allocation reports (AL-01..10)", () => {
       ),
     ).toBe(true);
 
-    // Trigger 500 error on week granularity, then recover via Run Report
     const granSelect = page.locator("select").filter({ hasText: "Whole window" }).first();
     await granSelect.selectOption("week");
     await expect(page.getByText(/Request failed with status code 500/i)).toBeVisible();

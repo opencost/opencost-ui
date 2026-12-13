@@ -32,24 +32,32 @@ test.describe("Read-only public demo smoke", () => {
     let currentView = "init";
     const requestViewMap = new WeakMap<Request, string>();
     const responses: TaggedApiResponse[] = [];
+    const pendingParses: Promise<void>[] = [];
 
     page.on("request", (req: Request) => {
       if (req.url().includes("/model/")) {
         requestViewMap.set(req, currentView);
       }
     });
-    page.on("response", async (resp: Response) => {
+    page.on("response", (resp: Response) => {
       if (resp.url().includes("/model/")) {
         const view = requestViewMap.get(resp.request()) ?? "unknown";
-        let body: Record<string, unknown> | null = null;
-        try {
-          body = (await resp.json()) as Record<string, unknown>;
-        } catch {
-          body = null;
-        }
-        responses.push({ view, url: resp.url(), status: resp.status(), body });
+        const p = (async () => {
+          let body: Record<string, unknown> | null = null;
+          try {
+            body = (await resp.json()) as Record<string, unknown>;
+          } catch {
+            body = null;
+          }
+          responses.push({ view, url: resp.url(), status: resp.status(), body });
+        })();
+        pendingParses.push(p);
       }
     });
+
+    const flushResponses = async () => {
+      await Promise.all(pendingParses.splice(0, pendingParses.length));
+    };
 
     const forView = (view: string, pathPart: string) =>
       responses.filter((r) => r.view === view && r.url.includes(pathPart));
@@ -117,7 +125,7 @@ test.describe("Read-only public demo smoke", () => {
       expect(sets.every((s) => Object.keys(s ?? {}).length === 0)).toBe(true);
     }
 
-    // 3. Cloud Cost (/dashboard/3) — await terminal UI FIRST, then validate exact endpoint-specific envelopes
+    // 3. Cloud Cost (/dashboard/3) — await terminal UI + ALL sibling responses before validating envelopes
     currentView = "cloud";
     await page.goto("/dashboard/3");
     await expect(page.getByRole("heading", { name: "Cloud Cost" })).toBeVisible();
@@ -128,8 +136,16 @@ test.describe("Read-only public demo smoke", () => {
         .or(page.getByText(/No cloud cost data|not enabled|404|error/i).first()),
     ).toBeVisible({ timeout: 15_000 });
     await expect
-      .poll(() => forView("cloud", "/model/cloudCost").length)
-      .toBeGreaterThan(0);
+      .poll(async () => {
+        await flushResponses();
+        const c = forView("cloud", "/model/cloudCost");
+        return (
+          c.some((r) => r.url.includes("/view/totals")) &&
+          c.some((r) => r.url.includes("/view/table"))
+        );
+      })
+      .toBe(true);
+    await flushResponses();
 
     const cloudResps = forView("cloud", "/model/cloudCost");
     for (const r of cloudResps) {
@@ -140,8 +156,11 @@ test.describe("Read-only public demo smoke", () => {
         } else if (r.url.includes("/view/totals")) {
           const totalsData = r.body?.data as { combined?: unknown } | undefined;
           expect(
-            totalsData && typeof totalsData.combined === "object",
-            `Expected data.combined object on ${r.url}`,
+            totalsData !== null &&
+              typeof totalsData === "object" &&
+              totalsData.combined !== null &&
+              typeof totalsData.combined === "object",
+            `Expected non-null data.combined object on ${r.url}`,
           ).toBe(true);
         } else if (!r.url.includes("/status")) {
           const cloudData = r.body?.data as { sets?: unknown } | undefined;
@@ -175,7 +194,7 @@ test.describe("Read-only public demo smoke", () => {
       }
     }
 
-    // 5. AI Inference Costs (/dashboard/5) — await terminal UI FIRST, then validate ALL sibling endpoints
+    // 5. AI Inference Costs (/dashboard/5) — await terminal UI + BOTH sibling endpoints before validating
     currentView = "inference";
     await page.goto("/dashboard/5");
     await expect(page.getByRole("heading", { name: "AI Inference Costs" })).toBeVisible();
@@ -187,8 +206,16 @@ test.describe("Read-only public demo smoke", () => {
         .or(page.getByText(/No inference|No data/i).first()),
     ).toBeVisible({ timeout: 15_000 });
     await expect
-      .poll(() => forView("inference", "/model/inferenceCost/").length)
-      .toBeGreaterThan(0);
+      .poll(async () => {
+        await flushResponses();
+        const inf = forView("inference", "/model/inferenceCost/");
+        return (
+          inf.some((r) => r.url.includes("/inferenceCost/total")) &&
+          inf.some((r) => r.url.includes("/inferenceCost/timeseries"))
+        );
+      })
+      .toBe(true);
+    await flushResponses();
 
     const infResps = forView("inference", "/model/inferenceCost/");
     for (const r of infResps) {
@@ -202,7 +229,12 @@ test.describe("Read-only public demo smoke", () => {
       for (const r of infResps) {
         if (r.url.includes("/inferenceCost/total")) {
           const data = r.body?.data as { inferenceCosts?: unknown } | undefined;
-          expect(data && typeof data.inferenceCosts === "object").toBe(true);
+          expect(
+            data !== null &&
+              typeof data === "object" &&
+              data.inferenceCosts !== null &&
+              typeof data.inferenceCosts === "object",
+          ).toBe(true);
         } else if (r.url.includes("/inferenceCost/timeseries")) {
           const data = r.body?.data as { inferenceCostSets?: unknown } | undefined;
           expect(
@@ -221,17 +253,21 @@ test.describe("Read-only public demo smoke", () => {
     const verifySeededAllocationReport = async (viewName: string, reportName: string) => {
       currentView = viewName;
       await page.getByRole("link", { name: reportName }).first().click();
+      const totalBadge = page.getByText(/Total:\s*\$[\d,]+(?:\.\d+)?/i).first();
+      const emptyState = page.getByText(/No data|No allocation data/i).first();
+      await expect(totalBadge.or(emptyState)).toBeVisible({ timeout: 15_000 });
       await expect
-        .poll(() => forView(viewName, "/model/allocation/compute").length)
+        .poll(async () => {
+          await flushResponses();
+          return forView(viewName, "/model/allocation/compute").length;
+        })
         .toBeGreaterThan(0);
+      await flushResponses();
       const reportResps = forView(viewName, "/model/allocation/compute");
       for (const r of reportResps) {
         expect(r.status, `Unexpected status in ${reportName}`).toBe(200);
         expect(Array.isArray(r.body?.data)).toBe(true);
       }
-      const totalBadge = page.getByText(/Total:\s*\$[\d,]+(?:\.\d+)?/i).first();
-      const emptyState = page.getByText(/No data|No allocation data/i).first();
-      await expect(totalBadge.or(emptyState)).toBeVisible({ timeout: 15_000 });
       const latest = reportResps[reportResps.length - 1];
       const rSets = (latest?.body?.data ?? []) as Array<Record<string, { totalCost?: number }>>;
       const rApiTotal = rSets.reduce(

@@ -247,17 +247,19 @@ test.describe("Reports catalog and lifecycle (RP-01..19)", () => {
     await modal.getByRole("button", { name: "Create Report" }).click();
     await expect(senderPage.getByText("Cloud Cost by Provider")).toBeVisible();
 
-    // Configure non-default custom UTC window, grouping, metric, filter, and chartType -> Save
+    // Configure non-default custom UTC window, grouping, accumulate (granularity), metric, filter, chartType, and favorite -> Save
     await senderPage.locator("#report-window-preset").selectOption("custom");
     await senderPage.locator("#report-window-start").fill("2026-02-01");
     await senderPage.locator("#report-window-end").fill("2026-02-07");
     await senderPage.locator("#report-cloud-grouping").selectOption("service");
+    await senderPage.locator("select").filter({ hasText: "Whole window" }).first().selectOption("week");
     await senderPage.locator("#report-cloud-metric").selectOption("ListCost");
     await senderPage.locator("#report-chart-type").selectOption("table");
     await senderPage.getByRole("button", { name: "+ Add Filter Group" }).click();
     await senderPage.getByPlaceholder("Value").first().fill("AWS");
     await senderPage.getByRole("button", { name: "Save", exact: true }).click();
     await expect(senderPage.getByText("Report saved.")).toBeVisible();
+    await senderPage.getByRole("button", { name: /Favorite/i }).click();
 
     await senderPage.getByRole("button", { name: /Back to Reports/i }).click();
     await senderPage.evaluate(async () => {
@@ -307,18 +309,18 @@ test.describe("Reports catalog and lifecycle (RP-01..19)", () => {
       description: "Saved cloud query",
       tags: ["finops"],
       visibility: "private",
-      favorite: false,
+      favorite: true,
       query: {
         layer: "cloudCost",
         window: "2026-02-01T00:00:00Z,2026-02-07T23:59:59Z",
         aggregateBy: "service",
+        accumulate: "week",
         costMetric: "ListCost",
         chartType: "table",
         currency: "USD",
         filters: [{ property: "accountID", value: "AWS" }],
       },
     });
-    expect(importedReport.query.granularity).toBeUndefined();
 
     // Clipboard denial fallback on report list view
     await senderPage.evaluate(() => {

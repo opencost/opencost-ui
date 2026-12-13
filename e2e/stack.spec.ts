@@ -142,14 +142,17 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
           Array.isArray(cloudJson?.data?.sets),
           "Disabled Cloud Cost 200 response must explicitly provide a data.sets array",
         ).toBe(true);
-        const sets = cloudJson.data.sets as Array<{
-          cloudCosts?: Record<string, unknown>;
-        }>;
-        const entryCount = sets.reduce(
-          (acc, s) => acc + Object.keys(s?.cloudCosts ?? {}).length,
-          0,
-        );
-        expect(entryCount, "Disabled Cloud Cost must return zero cloudCosts entries").toBe(0);
+        const sets = cloudJson.data.sets as Array<Record<string, unknown>>;
+        for (const s of sets) {
+          expect(
+            s && typeof s.cloudCosts === "object" && s.cloudCosts !== null,
+            "Disabled Cloud Cost set must provide an explicit cloudCosts object",
+          ).toBe(true);
+          expect(
+            Object.keys(s.cloudCosts as Record<string, unknown>).length,
+            "Disabled Cloud Cost must return zero cloudCosts entries",
+          ).toBe(0);
+        }
       } else {
         expect([404, 501]).toContain(cloudResp.status());
       }
@@ -230,10 +233,15 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
           resp.status() === 200,
       );
       await page.locator("#inference-trend-window").selectOption("yesterday");
-      await yesterdayRespPromise;
+      const yesterdayResp = await yesterdayRespPromise;
+      const yesterdayJson = await yesterdayResp.json();
+      expect(Array.isArray(yesterdayJson?.data?.inferenceCostSets)).toBe(true);
 
-      // Scope reconciliation strictly to the Inference Cost Trend widget's Carbon tabular dataset
-      const trendWidget = page.locator("div").filter({ has: page.locator("#inference-trend-window") }).first();
+      // R18: Select the NEAREST owning widget ancestor containing both #inference-trend-window
+      // and its Carbon "Show as table" toolbar button (never an outer multi-widget container).
+      const trendWidget = page
+        .locator("#inference-trend-window")
+        .locator('xpath=ancestor::*[.//button[@aria-label="Show as table"]][1]');
       for (const [model] of entries.slice(0, 3)) {
         await expect(trendWidget.getByText(model).first()).toBeVisible();
       }
@@ -242,6 +250,7 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
       await showTableBtn.click();
       const tableDialog = page.getByRole("dialog", { name: "Tabular representation" });
       await expect(tableDialog).toBeVisible();
+      await expect(tableDialog.getByText(entries[0][0]).first()).toBeVisible();
       const tableRows = tableDialog.locator("tbody tr");
       const rowCount = await tableRows.count();
       expect(rowCount).toBeGreaterThan(0);

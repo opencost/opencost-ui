@@ -185,30 +185,25 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     expect(jpgInfo.width).toBeGreaterThan(0);
     expect(jpgInfo.height).toBeGreaterThan(0);
 
-    // CH-04: Hover a Carbon stacked bar segment and verify tooltip shows exact worked-fixture
-    // (series, amount) values ($10/$12 apps, $3/$4 batch, $2/$1 __unallocated__, $5/$4 idle),
-    // and toggle dark theme (g100) to confirm chart renders cleanly in both themes.
+    // CH-04: Hover Day 1 Carbon stacked bar segment and verify exact worked-fixture breakdown
+    // and total conservation (apps $10.00 + batch $3.00 + __unallocated__ $2.00 + idle $4.00 = $19.00)
     const firstBar = page.locator("svg path.bar").first();
     await expect(firstBar).toBeVisible();
     await firstBar.hover({ force: true });
     const tooltip = page.locator(".cds--cc--tooltip");
     await expect(tooltip).toBeVisible();
     const tooltipText = await tooltip.innerText();
-    const expectedSeriesAmounts: Record<string, string[]> = {
-      apps: ["$10.00", "$12.00"],
-      batch: ["$3.00", "$4.00"],
-      __unallocated__: ["$2.00", "$1.00"],
-      idle: ["$5.00", "$4.00"],
-    };
-    const matchedSeries = Object.keys(expectedSeriesAmounts).find((k) =>
-      tooltipText.toLowerCase().includes(k.toLowerCase()),
-    );
-    expect(matchedSeries, `Expected tooltip series in "${tooltipText}"`).toBeTruthy();
-    const expectedAmounts = expectedSeriesAmounts[matchedSeries!];
-    expect(
-      expectedAmounts.some((amt) => tooltipText.includes(amt)),
-      `Expected tooltip for ${matchedSeries} to include one of [${expectedAmounts.join(", ")}], got "${tooltipText}"`,
-    ).toBe(true);
+    for (const expectedLine of [
+      "apps: $10.00",
+      "batch: $3.00",
+      "__unallocated__: $2.00",
+      "idle: $4.00",
+      "Total: $19.00",
+    ]) {
+      expect(tooltipText, `Expected exact Day 1 tooltip line "${expectedLine}"`).toContain(
+        expectedLine,
+      );
+    }
     await page.getByRole("button", { name: "Toggle theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-carbon-theme", "g100");
     await expect(firstBar).toBeVisible();
@@ -400,25 +395,25 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       await page.getByLabel("Window").selectOption("24h");
       await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible();
 
-      // R10: Observe actual DOM/React commit on the allocation table container so we wait for
-      // React to process and commit the stale response OUTSIDE test.fail() before asserting.
+      // R10: Observe DOM mutations strictly on the allocation table <tbody> so we detect
+      // React's row-clearing commit after releaseSlow() outside test.fail().
       await page.evaluate(() => {
-        (window as unknown as { __allocTableCommitted?: boolean }).__allocTableCommitted = false;
-        const container = document.querySelector("table")?.parentElement ?? document.body;
+        (window as unknown as { __allocTbodyMutated?: boolean }).__allocTbodyMutated = false;
+        const tbody = document.querySelector("tbody");
+        if (!tbody) return;
         const observer = new MutationObserver(() => {
-          (window as unknown as { __allocTableCommitted?: boolean }).__allocTableCommitted = true;
+          (window as unknown as { __allocTbodyMutated?: boolean }).__allocTbodyMutated = true;
           observer.disconnect();
         });
-        observer.observe(container, { childList: true, subtree: true, characterData: true });
+        observer.observe(tbody, { childList: true, subtree: true });
       });
 
       releaseSlow();
       const slowResp = await slowResponsePromise;
       await slowResp.finished();
-      // Wait for React commit (either DOM mutation or bounded 300ms settle if fixed in future)
       await page
         .waitForFunction(
-          () => (window as unknown as { __allocTableCommitted?: boolean }).__allocTableCommitted === true,
+          () => (window as unknown as { __allocTbodyMutated?: boolean }).__allocTbodyMutated === true,
           undefined,
           { timeout: 500 },
         )

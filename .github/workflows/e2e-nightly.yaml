@@ -180,6 +180,7 @@ jobs:
               -e PLUGIN_EXECUTABLE_DIR=/seed/plugins/bin
               -e PLUGIN_CONFIG_DIR=/seed/plugins/config
               -e INFERENCE_COST_ENABLED=true
+              -e INFERENCE_MODEL_LABEL=llm-d.ai/model
             )
           fi
 

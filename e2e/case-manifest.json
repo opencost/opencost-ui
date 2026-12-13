@@ -379,7 +379,7 @@
       "owner": "allocation-widgets-e2e",
       "status": "expected-failure",
       "expectedFailureTest": "e2e/allocation-widgets.spec.ts :: AW-12 (known product regression): late cancelled response must not clear newer table results",
-      "note": "Deterministic XHR loadend microtask synchronization completes setup and fresh-result checks before arming test.fail(): late cancelled allocation response clears newer CostAllocationTable rows on main (6f832194)."
+      "note": "tbody MutationObserver synchronizes setup, fresh-result checks, and React row-clearing commit before arming test.fail(): late cancelled allocation response clears newer CostAllocationTable rows on main (6f832194)."
     },
     {
       "id": "CH-01",

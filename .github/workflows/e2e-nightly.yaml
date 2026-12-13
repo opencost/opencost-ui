@@ -38,16 +38,27 @@ jobs:
       - name: Build production UI
         run: npm run build
 
-      - name: Run Firefox and WebKit representative journeys plus scheduled light/dark chart captures
-        run: |
-          npx playwright test --project=firefox --project=webkit
-          npx playwright test e2e/allocation-widgets.spec.ts --project=ui-contract --grep "CH-01"
+      - name: Run Firefox and WebKit representative journeys
+        run: npx playwright test --project=firefox --project=webkit
 
       - name: Upload cross-browser diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-browser-matrix-diagnostics
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+      - name: Run scheduled scoped light/dark chart captures
+        run: npx playwright test e2e/allocation-widgets.spec.ts --project=ui-contract --grep "CH-01"
+
+      - name: Upload scheduled chart capture diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-chart-captures-diagnostics
           path: |
             playwright-report/
             test-results/

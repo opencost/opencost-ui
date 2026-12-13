@@ -27,8 +27,8 @@ const BASELINE_EXCEPTIONS: ScopedBaselineException[] = [
     route: "/",
     ruleId: "color-contrast",
     targetPattern:
-      /^(\.text-left|\.v2-nav-group-label > \.truncate|\.v2-nav-item--active > \.truncate|\.v2-table-row-hover:nth-child\(\d+\) > td:nth-child\(1\))/,
-    ref: "SH-09: Home sidebar nav, search trigger, and allocation link contrast on main (6f832194)",
+      /^(\.text-left|\.v2-nav-group-label > \.truncate|\.v2-nav-item--active > \.truncate|\.v2-table-row-hover:nth-child\(2\) > td:nth-child\(1\) > \.text-\\\[var\\\(--cds-link-primary\\\)\\\]\.hover\\:underline\.cursor-pointer)$/,
+    ref: "SH-09: Home sidebar nav, search trigger, and row 2 allocation link cell on main (6f832194)",
   },
   // Dashboards (/dashboards)
   {
@@ -41,8 +41,8 @@ const BASELINE_EXCEPTIONS: ScopedBaselineException[] = [
     route: "/dashboards",
     ruleId: "color-contrast",
     targetPattern:
-      /^(\.flex-1\.text-left|\.v2-nav-group-label > \.truncate|\.v2-nav-item--active > \.truncate|\.v2-table-row-hover:nth-child\(\d+\) > td:nth-child\(6\))/,
-    ref: "SH-09: Dashboards sidebar nav and visibility badge contrast on main (6f832194)",
+      /^(\.flex-1\.text-left|\.v2-nav-group-label > \.truncate|\.v2-nav-item--active > \.truncate|\.v2-table-row-hover:nth-child\([1-5]\) > td:nth-child\(6\) > \.rounded-\\\[10px\\\]\.py-0\\\.5\.text-\\\[10px\\\])$/,
+    ref: "SH-09: Dashboards sidebar nav and 5 seeded visibility badges on main (6f832194)",
   },
   // Reports (/reports)
   {
@@ -55,8 +55,8 @@ const BASELINE_EXCEPTIONS: ScopedBaselineException[] = [
     route: "/reports",
     ruleId: "color-contrast",
     targetPattern:
-      /^(\.flex-1\.text-left|\.v2-nav-group-label > \.truncate|\.v2-nav-item--active > \.truncate|\.v2-table-row-hover:nth-child\(\d+\) > td:nth-child\(6\))/,
-    ref: "SH-09: Reports sidebar nav and visibility badge contrast on main (6f832194)",
+      /^(\.flex-1\.text-left|\.v2-nav-group-label > \.truncate|\.v2-nav-item--active > \.truncate|\.v2-table-row-hover:nth-child\([12]\) > td:nth-child\(6\) > \.rounded-\\\[10px\\\]\.py-0\\\.5\.text-\\\[10px\\\])$/,
+    ref: "SH-09: Reports sidebar nav and 2 seeded visibility badges on main (6f832194)",
   },
   // Settings (/settings)
   {
@@ -294,7 +294,7 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
     await expect(filterValInput).toHaveValue("apps");
   });
 
-  // R06: Verify Create Dashboard modal Escape restores focus back to the Create Dashboard trigger button
+  // R06: Create Dashboard modal Escape restores focus back to the Create Dashboard trigger button
   test("Create Dashboard modal Escape restores focus to trigger button", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/dashboards");
@@ -306,6 +306,42 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
     await page.keyboard.press("Escape");
     await expect(modal).toBeHidden();
     await expect(createBtn).toBeFocused();
+  });
+
+  // R06 / SH-09 reproduced product defect: DashboardBuilder uses clickable <Tile onClick> without
+  // tabIndex/role/keyboard handlers for both Add Widget and widget-tile selection (Configure Widget).
+  test("SH-09 (known regression): DashboardBuilder Add Widget and widget-tile selection must be keyboard-reachable", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/dashboard/2");
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    const saveLayoutBtn = page.getByRole("button", { name: "Save Layout" });
+    await expect(saveLayoutBtn).toBeVisible();
+    await expect(page.getByText("Add Widget").first()).toBeVisible();
+
+    test.fail(
+      true,
+      "Reproduced on main (6f832194) in app/components/dashboard-builder.tsx:212: Add Widget and widget configuration <Tile onClick> elements lack tabIndex/role/onKeyDown and cannot be reached via Tab",
+    );
+
+    await saveLayoutBtn.focus();
+    let reachedAddWidgetTile = false;
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press("Tab");
+      const info = await page.evaluate(() => {
+        const el = document.activeElement;
+        return {
+          tag: el?.tagName ?? "",
+          text: el?.textContent?.trim() ?? "",
+        };
+      });
+      if (info.tag !== "BODY" && info.tag !== "HTML" && info.text === "Add Widget") {
+        reachedAddWidgetTile = true;
+        break;
+      }
+    }
+    expect(reachedAddWidgetTile).toBe(true);
   });
 
   // R06: Reproduce product keyboard bug where .v2-filter-panel--closed leaves collapsed filter

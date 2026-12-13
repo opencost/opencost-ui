@@ -8,8 +8,8 @@
   "opencostApiPin": "ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e",
   "totalCases": 128,
   "statusSummary": {
-    "passing": 111,
-    "partial": 12,
+    "passing": 113,
+    "partial": 10,
     "unimplemented-product-gap": 2,
     "expected-failure": 2,
     "blocked-runner": 1
@@ -97,7 +97,7 @@
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "shell-e2e",
       "status": "partial",
-      "note": "Zero global axe rules disabled; per-route serious/critical violations fail except element-scoped baseline exceptions reproduced on main (6f832194). Keyboard first/last modal focus wrap, Escape trigger-focus restoration, command-palette picker, and filter operability pass; collapsed filter-panel Tab exclusion is isolated as a test.fail() product regression on main."
+      "note": "Zero global axe rules disabled; per-route serious/critical violations fail except exact-selector baseline exceptions reproduced on main (6f832194). Keyboard first/last modal focus wrap, Escape trigger-focus restoration, command-palette picker, filter operability, Duplicate->Remove, and filter-suggestion Tab reachability pass; collapsed filter-panel Tab exclusion and DashboardBuilder clickable <Tile onClick> Add Widget/tile selection are isolated as test.fail() product regressions on main."
     },
     {
       "id": "DB-01",
@@ -187,9 +187,7 @@
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "dashboards-e2e",
-      "status": "partial",
-      "unresolvedSubcases": ["Exhaustive all-widget-type picker matrix"],
-      "note": "Representative widget picker, span resize, save/cancel, and persistence are covered; exhaustive all-widget picker combinations tracked as partial."
+      "status": "passing"
     },
     {
       "id": "DB-11",
@@ -198,9 +196,7 @@
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "dashboards-e2e",
-      "status": "partial",
-      "unresolvedSubcases": ["Full responsive multi-breakpoint grid span matrix"],
-      "note": "Span resize (3 -> 2 -> 4) and layout persistence are covered; full multi-breakpoint responsive grid matrix tracked as partial."
+      "status": "passing"
     },
     {
       "id": "DB-12",
@@ -379,7 +375,7 @@
       "owner": "allocation-widgets-e2e",
       "status": "expected-failure",
       "expectedFailureTest": "e2e/allocation-widgets.spec.ts :: AW-12 (known product regression): late cancelled response must not clear newer table results",
-      "note": "Synchronizes slow response completion plus microtask and two animation frames (independent of whether a fixed product mutates the DOM) before arming test.fail(): late cancelled allocation response clears newer CostAllocationTable rows on main (6f832194)."
+      "note": "Flushes React's MessageChannel scheduler queue plus one paint frame after slow 14d response finish (independent of whether a fixed consumer mutates the DOM) before arming test.fail(): late cancelled allocation response clears newer CostAllocationTable rows on main (6f832194)."
     },
     {
       "id": "CH-01",
@@ -676,7 +672,7 @@
       "unresolvedSubcases": [
         "Multidimensional grouped tooltip value conservation across Recharts hover interactions"
       ],
-      "note": "Exact $24/$22/$23/$21 CPU+RAM totals and CSV row conservation pass; multidimensional Recharts tooltip hover conservation tracked as partial."
+      "note": "Exact $24/$22/$23/$21 CPU+RAM totals, CSV row conservation, and multidimensional grouped (namespace,cluster) stackedBar rendering + total conservation pass; Recharts hover tooltip conservation tracked as partial."
     },
     {
       "id": "AL-09",

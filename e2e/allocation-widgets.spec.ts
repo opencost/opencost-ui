@@ -234,11 +234,22 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     await page.getByRole("button", { name: "Toggle theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-carbon-theme", "white");
 
-    // R05: Narrow container (480px) chart layout check
+    // R05: Narrow container (480px) chart layout + bar hover tooltip check
     await page.setViewportSize({ width: 480, height: 800 });
     await expect(chartWrapper).toBeVisible();
-    const narrowBox = await chartWrapper.boundingBox();
-    expect(narrowBox && narrowBox.width > 100 && narrowBox.width <= 480).toBe(true);
+    await expect
+      .poll(async () => {
+        const box = await chartWrapper.boundingBox();
+        return box ? box.width : 9999;
+      })
+      .toBeLessThanOrEqual(480);
+    const narrowBar = chartWrapper.locator("svg path.bar").first();
+    await narrowBar.scrollIntoViewIfNeeded();
+    const barBox = await narrowBar.boundingBox();
+    expect(barBox && barBox.width > 0 && barBox.height > 0).toBe(true);
+    await page.mouse.move(barBox!.x + barBox!.width / 2, barBox!.y + barBox!.height / 2);
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toContainText("Total: $19.00");
     await page.setViewportSize({ width: 1280, height: 800 });
   });
 
@@ -426,20 +437,18 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       await page.getByLabel("Window").selectOption("24h");
       await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible();
 
-      // R10: Release the slow 14d response, await its transport completion, and yield microtasks
-      // plus two animation frames for the CostAllocationTable effect continuation before arming
-      // test.fail() strictly on fresh-ns preservation (so setup/transport errors cannot satisfy test.fail).
+      // R10: Release slow 14d response, await transport finish, then flush React's MessageChannel
+      // scheduler queue plus one paint frame (FIFO-ordered after AllocationService continuations and
+      // independent of whether a fixed consumer mutates the DOM) before arming test.fail().
       releaseSlow();
       const slowResp = await slowResponsePromise;
       await slowResp.finished();
       await page.evaluate(
         () =>
           new Promise<void>((resolve) => {
-            queueMicrotask(() => {
-              requestAnimationFrame(() => {
-                requestAnimationFrame(() => resolve());
-              });
-            });
+            const mc = new MessageChannel();
+            mc.port1.onmessage = () => requestAnimationFrame(() => resolve());
+            mc.port2.postMessage(null);
           }),
       );
 

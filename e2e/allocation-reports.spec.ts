@@ -116,11 +116,15 @@ test.describe("Allocation reports (AL-01..10)", () => {
       await expect(page.getByRole("cell", { name: `namespace-${gran}-totalCost` })).toBeVisible();
     }
 
-    // AL-04: Add second grouping -> ordered aggregate=namespace,cluster
+    // AL-04 & AL-08: Add second grouping -> ordered aggregate=namespace,cluster + chart total conservation
     await page.getByRole("button", { name: /\+ Add Grouping/i }).click();
     await expect(
       page.getByRole("cell", { name: "namespace,cluster-day-totalCost" }),
     ).toBeVisible();
+    await page.locator("#report-chart-type").selectOption("stackedBar");
+    await expect(page.locator(".recharts-bar").first()).toBeAttached();
+    await expect(page.getByText("$100.00").first()).toBeVisible();
+    await page.locator("#report-chart-type").selectOption("table");
 
     // R04: Last 14 days & Last 30 days presets emit EXACT fixed-clock UTC wire endpoints (inclusive of today 2026-03-09)
     for (const [preset, expectedWindow] of [

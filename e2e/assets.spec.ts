@@ -243,20 +243,6 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
       .toBe(true);
     await page.getByLabel("Include idle costs").check();
 
-    const groupSelect = page.locator("select").filter({ hasText: "Asset Type" }).first();
-    for (const [val, headingPart] of [
-      ["category", "Category"],
-      ["provider", "Provider"],
-      ["cluster", "Cluster"],
-      ["assetType", "Asset Type"],
-    ] as const) {
-      await groupSelect.selectOption(val);
-      await expect(page.getByText(`Infrastructure Assets by ${headingPart}`)).toBeVisible();
-      await expect
-        .poll(() => api.requests.some((r) => r.path === "/assets" && r.params.aggregate === val))
-        .toBe(true);
-    }
-
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("button", { name: "Export" }).click(),
@@ -283,5 +269,43 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
       ["pvc-vol-7", "4.5"],
       ["pvc-vol-8", "5"],
     ]);
+
+    // R04: Exercise Assets report grouping controls with distinct owning results per grouping
+    const groupSelect = page.locator("select").filter({ hasText: "Asset Type" }).first();
+    await api.install({
+      overrides: {
+        "/assets": async (req, route) => {
+          const agg = req.params.aggregate || "assetType";
+          const name = `report-asset-${agg}`;
+          await route.fulfill({
+            status: 200,
+            json: {
+              code: 200,
+              data: {
+                [name]: {
+                  type: "Node",
+                  properties: { name, provider: "AWS", cluster: "cluster-east", category: "Compute" },
+                  labels: { displayName: name },
+                  totalCost: 25,
+                  cpuCost: 15,
+                  ramCost: 10,
+                  end: "2026-12-11T00:00:00Z",
+                },
+              },
+            },
+          });
+        },
+      },
+    });
+    for (const [val, headingPart] of [
+      ["category", "Category"],
+      ["provider", "Provider"],
+      ["cluster", "Cluster"],
+      ["assetType", "Asset Type"],
+    ] as const) {
+      await groupSelect.selectOption(val);
+      await expect(page.getByText(`Infrastructure Assets by ${headingPart}`)).toBeVisible();
+      await expect(page.getByText(`report-asset-${val}`).first()).toBeVisible();
+    }
   });
 });

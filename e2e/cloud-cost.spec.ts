@@ -123,8 +123,8 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       ["GCP", "50"],
     ]);
 
-    // CL-16 (R01): Cloud Cost report empty, malformed payload, independent view failure, and recovery + restored export
-    let mode: "empty" | "malformed" | "error" | "ok" = "empty";
+    // CL-16 (R01): Cloud Cost report empty, malformed payload, independent table-only 500, and recovery + restored export
+    let mode: "empty" | "malformed" | "tableError" | "ok" = "empty";
     await api.install({
       overrides: {
         "/cloudCost/view/graph": async (_req, route) => {
@@ -136,10 +136,7 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
             await route.fulfill({ status: 200, json: { code: 200, data: null } });
             return;
           }
-          if (mode === "error") {
-            await route.fulfill({ status: 500, json: { code: 500, message: "Cloud backend down" } });
-            return;
-          }
+          // In tableError mode, graph succeeds (200) while table independently fails (500)
           await route.fulfill({
             status: 200,
             json: {
@@ -163,8 +160,8 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
             await route.fulfill({ status: 200, json: { code: 200, data: null } });
             return;
           }
-          if (mode === "error") {
-            await route.fulfill({ status: 500, json: { code: 500, message: "Cloud backend down" } });
+          if (mode === "tableError") {
+            await route.fulfill({ status: 500, json: { code: 500, message: "Cloud table down" } });
             return;
           }
           await route.fulfill({
@@ -177,30 +174,34 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
         },
       },
     });
-    const waitCloudTable = () =>
-      page.waitForResponse((r) => r.url().includes("/cloudCost/view/table"));
+    const waitCloudTable = (expectedStatus: number) =>
+      page.waitForResponse(
+        (r) => r.url().includes("/cloudCost/view/table") && r.status() === expectedStatus,
+      );
 
-    const emptyResp = waitCloudTable();
+    const emptyResp = waitCloudTable(200);
     await page.locator("#report-window-preset").selectOption("last7");
-    await emptyResp;
+    expect((await (await emptyResp).json()).data).toEqual([]);
     await expect(page.getByText(/No data|Total:\s*\$0\.00/i).first()).toBeVisible();
 
     mode = "malformed";
-    const malformedResp = waitCloudTable();
+    const malformedResp = waitCloudTable(200);
     await page.locator("#report-window-preset").selectOption("today");
-    await malformedResp;
+    expect((await (await malformedResp).json()).data).toBeNull();
     await expect(page.getByText(/No data|Total:\s*\$0\.00|error/i).first()).toBeVisible();
 
-    mode = "error";
-    const errorResp = waitCloudTable();
+    mode = "tableError";
+    const errorResp = waitCloudTable(500);
     await page.locator("#report-window-preset").selectOption("last14");
     await errorResp;
     await expect(page.getByText(/500|failed|error/i).first()).toBeVisible();
 
     mode = "ok";
-    const okResp = waitCloudTable();
+    const okResp = waitCloudTable(200);
     await page.locator("#report-window-preset").selectOption("yesterday");
-    await okResp;
+    expect((await (await okResp).json()).data).toEqual([
+      { name: "AWS", cost: 150, kubernetesPercent: 0.5 },
+    ]);
     await expect(page.getByText("$150.00").first()).toBeVisible();
     const [recoveredDownload] = await Promise.all([
       page.waitForEvent("download"),

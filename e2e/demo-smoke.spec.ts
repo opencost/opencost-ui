@@ -175,12 +175,17 @@ test.describe("Read-only public demo smoke", () => {
 
     const cloudResps = forView("cloud", "/model/cloudCost");
     expect(failedRequests.filter((f) => f.view === "cloud")).toEqual([]);
+    let cloudTableRowCount = 0;
+    let cloudTableStatus = 0;
     for (const r of cloudResps) {
       expect([200, 404, 501], `Unexpected Cloud Cost status on ${r.url}`).toContain(r.status);
       if (r.status === 200) {
         if (r.url.includes("/view/table")) {
+          cloudTableStatus = 200;
           expect(Array.isArray(r.body?.data), `Expected array data on ${r.url}`).toBe(true);
-          for (const row of (r.body?.data as Array<{ cost?: unknown }>) ?? []) {
+          const rows = (r.body?.data as Array<{ cost?: unknown }>) ?? [];
+          cloudTableRowCount = rows.length;
+          for (const row of rows) {
             expect(typeof row?.cost).toBe("number");
           }
         } else if (r.url.includes("/view/graph")) {
@@ -207,6 +212,11 @@ test.describe("Read-only public demo smoke", () => {
           expect(Array.isArray(cloudData?.sets), `Expected data.sets array on ${r.url}`).toBe(true);
         }
       }
+    }
+    if (cloudTableStatus === 200 && cloudTableRowCount > 0) {
+      await expect(page.locator("tbody tr").first()).toBeVisible();
+    } else if (cloudTableStatus === 200 && cloudTableRowCount === 0) {
+      await expect(page.getByText(/No cloud cost data|No data/i).first()).toBeVisible();
     }
 
     // 4. Infra Assets (/dashboard/4) — await terminal UI FIRST, then validate ALL responses
@@ -258,15 +268,11 @@ test.describe("Read-only public demo smoke", () => {
     await waitForViewIdle();
 
     const infResps = forView("inference", "/model/inferenceCost/");
+    const populatedModels: string[] = [];
     for (const r of infResps) {
       expect([200, 501], `Unexpected Inference status on ${r.url}`).toContain(r.status);
-    }
-    if (infResps.some((r) => r.status === 501)) {
-      await expect(
-        page.getByText("Inference cost tracking is not enabled on this OpenCost instance.").first(),
-      ).toBeVisible();
-    } else {
-      for (const r of infResps) {
+      // Validate every 200 sibling response regardless of whether another sibling returned 501
+      if (r.status === 200) {
         if (r.url.includes("/inferenceCost/total")) {
           const data = r.body?.data as {
             inferenceCosts?: Record<string, { totalCost?: unknown }>;
@@ -277,8 +283,9 @@ test.describe("Read-only public demo smoke", () => {
               data.inferenceCosts !== null &&
               typeof data.inferenceCosts === "object",
           ).toBe(true);
-          for (const entry of Object.values(data?.inferenceCosts ?? {})) {
+          for (const [model, entry] of Object.entries(data?.inferenceCosts ?? {})) {
             expect(typeof entry?.totalCost).toBe("number");
+            populatedModels.push(model);
           }
         } else if (r.url.includes("/inferenceCost/timeseries")) {
           const data = r.body?.data as {
@@ -296,6 +303,15 @@ test.describe("Read-only public demo smoke", () => {
           }
         }
       }
+    }
+    if (infResps.some((r) => r.status === 501)) {
+      await expect(
+        page.getByText("Inference cost tracking is not enabled on this OpenCost instance.").first(),
+      ).toBeVisible();
+    } else if (populatedModels.length > 0) {
+      await expect(page.getByText(populatedModels[0]).first()).toBeVisible();
+    } else {
+      await expect(page.getByText(/No inference|No data/i).first()).toBeVisible();
     }
 
     // 6. Both seeded reports + transient External Cost sampling (no Save)

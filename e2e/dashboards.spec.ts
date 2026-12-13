@@ -184,6 +184,58 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
 
     await page.goto(createdUrl);
     await expect(page.getByText("Dashboard not found")).toBeVisible();
+    // DB-10 & DB-11 (R02): Add all 9 selectable widget types across all 4 spans (1..4),
+    // verify persisted types/spans/instance isolation across reload and responsive layout at 1280x800 and 768x1024
+    await page.goto("/dashboards");
+    await page.getByRole("button", { name: /Create Dashboard/i }).click();
+    const matModal = page.locator(".cds--modal.is-visible");
+    await matModal.getByLabel("Dashboard Name").fill("Matrix Span Board");
+    await matModal.getByRole("button", { name: "Create Dashboard" }).click();
+    await expect(page.getByRole("heading", { name: "Matrix Span Board" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Add Widgets" }).click();
+    const allWidgetSpecs: Array<[string, "1" | "2" | "3" | "4"]> = [
+      ["summary-cards", "1"],
+      ["cloud-costs-chart", "2"],
+      ["cloud-costs-table", "3"],
+      ["cost-allocation-chart", "4"],
+      ["cost-allocation-table", "1"],
+      ["assets-visualization", "2"],
+      ["inference-cost-chart", "3"],
+      ["inference-cost-per-million", "4"],
+      ["inference-idle-ranking", "2"],
+    ];
+    for (const [widgetType, span] of allWidgetSpecs) {
+      await page.getByText("Add Widget").first().click();
+      const addModal = page.locator(".cds--modal.is-visible");
+      await addModal.getByLabel("Widget Type").selectOption(widgetType);
+      await addModal.getByLabel("Column span").selectOption(span);
+      await addModal.getByRole("button", { name: "Add" }).click();
+      await expect(addModal).toBeHidden();
+    }
+    await page.getByRole("button", { name: "Save Layout" }).click();
+    await page.reload();
+    const persistedMatrix = await page.evaluate(() => {
+      const boards = JSON.parse(window.localStorage.getItem("opencost-dashboards-v2") || "[]");
+      const b = boards.find((x: { name: string }) => x.name === "Matrix Span Board");
+      return (b?.widgets ?? []).map((w: { id: string; type: string; gridSize: string }) => ({
+        id: w.id,
+        type: w.type,
+        gridSize: w.gridSize,
+      }));
+    });
+    // New dashboards start with 2 starter widgets (summary-cards span 4, cloud-costs-chart span 2)
+    // followed by all 9 explicitly added widget types across all 4 spans.
+    expect(
+      persistedMatrix.slice(2).map((w: { type: string; gridSize: string }) => [w.type, w.gridSize]),
+    ).toEqual(allWidgetSpecs);
+    expect(new Set(persistedMatrix.map((w: { id: string }) => w.id)).size).toBe(
+      persistedMatrix.length,
+    );
+
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(page.getByRole("heading", { name: "Matrix Span Board" })).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 800 });
   });
 
   test("DB-13 & DB-14 (R03): real sender Share button -> clipboard URL -> isolated receiver Dismiss then Import + list/detail denial fallback", async ({

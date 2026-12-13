@@ -121,12 +121,31 @@ export function toUtcDateInputValue(d: Date): string {
   return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
 }
 
+/** Parse a strict YYYY-MM-DD string into UTC calendar parts without overflowing invalid dates. */
+function parseUtcYmd(ymd: string): { year: number; monthIndex: number; day: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  // Date.UTC wraps out-of-range days/months (and maps 0-99 to 1900-1999); confirm exact round-trip.
+  const check = new Date(Date.UTC(year, monthIndex, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== monthIndex ||
+    check.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return { year, monthIndex, day };
+}
+
 export function buildUtcRangeFromDateInputs(startYmd: string, endYmd: string): string | null {
-  const [ys, ms, ds] = startYmd.split("-").map(Number);
-  const [ye, me, de] = endYmd.split("-").map(Number);
-  if ([ys, ms, ds, ye, me, de].some((n) => Number.isNaN(n))) return null;
-  const { start } = utcDayBounds(ys, ms - 1, ds);
-  const { end } = utcDayBounds(ye, me - 1, de);
+  const startParts = parseUtcYmd(startYmd);
+  const endParts = parseUtcYmd(endYmd);
+  if (!startParts || !endParts) return null;
+  const { start } = utcDayBounds(startParts.year, startParts.monthIndex, startParts.day);
+  const { end } = utcDayBounds(endParts.year, endParts.monthIndex, endParts.day);
   if (start.getTime() > end.getTime()) return null;
   return buildWindowParam(start, end);
 }

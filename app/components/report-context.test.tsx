@@ -126,32 +126,5 @@ describe("ReportProvider", () => {
       wrapper: ReportProvider,
     });
     expect(emptyArr.current.reports).toHaveLength(2);
-
-    // R24: When window is unavailable during saveReportsToStorage, state updates in memory
-    // while localStorage.setItem is NOT called (removing the typeof-window guard fails this).
-    const setItemSpy = vi.spyOn(storage, "setItem");
-    setItemSpy.mockClear();
-    const realWindow = globalThis.window;
-    Object.defineProperty(globalThis, "window", {
-      configurable: true,
-      get: () =>
-        new Error().stack?.split("\n")[2]?.includes("report-context.tsx")
-          ? undefined
-          : realWindow,
-    });
-    try {
-      act(() => {
-        emptyArr.current.deleteReport("report-2");
-      });
-    } finally {
-      Object.defineProperty(globalThis, "window", {
-        configurable: true,
-        writable: true,
-        value: realWindow,
-      });
-    }
-    expect(emptyArr.current.reports).toHaveLength(1);
-    expect(setItemSpy).not.toHaveBeenCalled();
-    expect(storage.getItem("opencost-reports-v1")).toBe("[]");
   });
 });

@@ -179,6 +179,11 @@ describe("modern routes", () => {
     fireEvent.change(dashSelects[1], { target: { value: "all" } });
     expect(dashTable.getByText("Cloud Cost")).toBeInTheDocument();
 
+    // Owner filter on Dashboards
+    fireEvent.change(dashSelects[2], { target: { value: "You" } });
+    expect(dashTable.getByText("Cloud Cost")).toBeInTheDocument();
+    fireEvent.change(dashSelects[2], { target: { value: "all" } });
+
     // Share (success writes /dashboards?share= + clipboard failure) & delete verifies specific ID removed
     const writeSpy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     fireEvent.click(screen.getAllByRole("button", { name: "Share dashboard" })[1]);
@@ -223,10 +228,16 @@ describe("modern routes", () => {
     });
 
     const repSelects = screen.getAllByRole("combobox") as HTMLSelectElement[];
+    fireEvent.change(repSelects[0], { target: { value: "cost" } });
+    expect(screen.getByText("Namespace Cost Trend")).toBeInTheDocument();
+    fireEvent.change(repSelects[0], { target: { value: "all" } });
     fireEvent.change(repSelects[1], { target: { value: "private" } });
     expect(screen.queryByText("Namespace Cost Trend")).not.toBeInTheDocument();
     fireEvent.change(repSelects[1], { target: { value: "public" } });
     expect(screen.getByText("Namespace Cost Trend")).toBeInTheDocument();
+    fireEvent.change(repSelects[2], { target: { value: "You" } });
+    expect(screen.getByText("Namespace Cost Trend")).toBeInTheDocument();
+    fireEvent.change(repSelects[2], { target: { value: "all" } });
 
     writeSpy.mockClear();
     fireEvent.click(screen.getAllByRole("button", { name: "Share report" })[0]);

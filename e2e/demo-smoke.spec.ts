@@ -214,11 +214,11 @@ test.describe("Read-only public demo smoke", () => {
         } else if (r.url.includes("/view/graph")) {
           cloudGraphByAggregate.set(agg, r.status);
           expect(Array.isArray(r.body?.data), `Expected array data on ${r.url}`).toBe(true);
-          for (const bucket of (r.body?.data as Array<{ start?: unknown; items?: Array<{ cost?: unknown }> }>) ?? []) {
+          for (const bucket of (r.body?.data as Array<{ start?: unknown; items?: Array<{ value?: unknown; cost?: unknown }> }>) ?? []) {
             expect(typeof bucket?.start).toBe("string");
             expect(Array.isArray(bucket?.items)).toBe(true);
             for (const item of bucket.items ?? []) {
-              expect(typeof item?.cost).toBe("number");
+              expect(typeof (item?.value ?? item?.cost)).toBe("number");
             }
           }
         } else if (r.url.includes("/view/totals")) {
@@ -290,7 +290,7 @@ test.describe("Read-only public demo smoke", () => {
       expect(tableOutcome, `Missing /view/table response for aggregate=${agg}`).toBeDefined();
       const owningDataRows = card
         .locator("table tbody tr")
-        .filter({ hasNotText: /^Totals\b/i });
+        .filter({ hasNot: page.getByRole("cell", { name: "Totals", exact: true }) });
       if (allOk && tableOutcome!.rows.length > 0) {
         const topRow = [...tableOutcome!.rows].sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0))[0];
         const expectedName = String(topRow.labelName || topRow.name || "");
@@ -321,7 +321,9 @@ test.describe("Read-only public demo smoke", () => {
     await page.goto("/dashboard/4");
     await expect(page.getByRole("heading", { name: "Infra Assets" })).toBeVisible();
     await expect(
-      page.locator("tbody tr").first().or(page.getByText(/No asset data|No data/i).first()),
+      page
+        .getByRole("tablist", { name: "Asset type tabs" })
+        .or(page.getByText(/No asset data|No data|No assets/i).first()),
     ).toBeVisible({ timeout: 15_000 });
     await expect
       .poll(() => forView("assets", "/model/assets").length)

@@ -11,6 +11,7 @@ export interface RecordedApiRequest {
 export interface ApiMockOptions {
   apiPrefix?: string;
   allowExternalHosts?: boolean;
+  allowedOrigin?: string;
   overrides?: Partial<
     Record<
       string,
@@ -346,21 +347,23 @@ export async function installStrictApiFixtures(
   options: ApiMockOptions = {},
 ): Promise<{ requests: RecordedApiRequest[]; unhandled: string[] }> {
   const apiPrefix = options.apiPrefix ?? "/model";
+  const allowedOrigin =
+    options.allowedOrigin ??
+    new URL(process.env.E2E_BASE_URL || `http://127.0.0.1:${process.env.E2E_PORT || 4173}`).origin;
   const requests: RecordedApiRequest[] = [];
   const unhandled: string[] = [];
 
   await page.route("**/*", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
-    const isLocalOrigin =
-      url.hostname === "127.0.0.1" || url.hostname === "localhost";
+    const isAllowedOrigin = url.origin === allowedOrigin;
 
-    if (!isLocalOrigin) {
+    if (!isAllowedOrigin) {
       if (options.allowExternalHosts) {
         await route.continue();
         return;
       }
-      const msg = `Unexpected third-party request: ${req.method()} ${url.href}`;
+      const msg = `Unexpected third-party or cross-origin request: ${req.method()} ${url.href} (allowed: ${allowedOrigin})`;
       unhandled.push(msg);
       await route.abort("blockedbyclient");
       return;
@@ -372,6 +375,13 @@ export async function installStrictApiFixtures(
     }
 
     const endpoint = url.pathname.slice(apiPrefix.length);
+    if (req.method() !== "GET") {
+      const msg = `Disallowed API method: ${req.method()} ${endpoint}`;
+      unhandled.push(msg);
+      await route.fulfill({ status: 405, body: msg });
+      return;
+    }
+
     const params: Record<string, string> = {};
     url.searchParams.forEach((v, k) => {
       params[k] = v;
@@ -388,13 +398,6 @@ export async function installStrictApiFixtures(
     const override = options.overrides?.[endpoint];
     if (override) {
       await override(recorded, route);
-      return;
-    }
-
-    if (req.method() !== "GET") {
-      const msg = `Unhandled API method: ${req.method()} ${endpoint}`;
-      unhandled.push(msg);
-      await route.fulfill({ status: 500, body: msg });
       return;
     }
 

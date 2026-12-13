@@ -115,7 +115,7 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     await expect(tableModal.getByRole("row", { name: /apps.*12\/10.*10/ })).toBeVisible();
     await expect(tableModal.getByRole("row", { name: /apps.*12\/11.*12/ })).toBeVisible();
 
-    // Download CSV from inside Carbon table modal and parse it
+    // Download CSV from inside Carbon table modal and validate full header + all 8 ordered rows
     const [csvDownload] = await Promise.all([
       page.waitForEvent("download"),
       tableModal.getByRole("button", { name: /Download as CSV/i }).click(),
@@ -124,11 +124,33 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     const csvBufs: Buffer[] = [];
     for await (const c of csvStream!) csvBufs.push(Buffer.from(c));
     const parsed = parseCsv(Buffer.concat(csvBufs).toString("utf-8"));
-    expect(parsed.length).toBeGreaterThan(1);
-    expect(parsed.some((r) => r.includes("apps"))).toBe(true);
+    expect(parsed[0]).toEqual(["Group", "x-value", "y-value"]);
+    expect(parsed.slice(1)).toEqual([
+      ["apps", "12/10", "10"],
+      ["batch", "12/10", "3"],
+      ["__unallocated__", "12/10", "2"],
+      ["idle", "12/10", "4"],
+      ["apps", "12/11", "12"],
+      ["batch", "12/11", "4"],
+      ["__unallocated__", "12/11", "1"],
+      ["idle", "12/11", "5"],
+    ]);
     await tableModal.getByRole("button", { name: /close modal/i }).click();
 
-    // CH-03: Export as PNG and validate PNG signature + nonzero dimensions
+    // CH-02: Fullscreen toggle (Make fullscreen -> Exit fullscreen)
+    const fullscreenBtn = page
+      .locator('.cds--cc--toolbar button[aria-label="Make fullscreen"]')
+      .first();
+    await expect(fullscreenBtn).toBeVisible();
+    await fullscreenBtn.click();
+    const exitFullscreenBtn = page
+      .locator('.cds--cc--toolbar button[aria-label="Exit fullscreen"]')
+      .first();
+    await expect(exitFullscreenBtn).toBeVisible();
+    await exitFullscreenBtn.click();
+    await expect(fullscreenBtn).toBeVisible();
+
+    // CH-03: Export as PNG and Export as JPG and validate binary signatures + nonzero dimensions
     const chartToolbarMore = page
       .locator('.cds--cc--toolbar button[aria-label="More options"]')
       .first();
@@ -147,6 +169,21 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     expect(pngInfo.format).toBe("png");
     expect(pngInfo.width).toBeGreaterThan(0);
     expect(pngInfo.height).toBeGreaterThan(0);
+
+    await chartToolbarMore.click();
+    const [jpgDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: /Export as JPG|Export to JPG/i }).or(
+        page.getByRole("menuitem", { name: /Export as JPG|Export to JPG/i }),
+      ).first().click(),
+    ]);
+    const jpgStream = await jpgDownload.createReadStream();
+    const jpgBufs: Buffer[] = [];
+    for await (const c of jpgStream!) jpgBufs.push(Buffer.from(c));
+    const jpgInfo = inspectImageBytes(Buffer.concat(jpgBufs));
+    expect(jpgInfo.format).toBe("jpeg");
+    expect(jpgInfo.width).toBeGreaterThan(0);
+    expect(jpgInfo.height).toBeGreaterThan(0);
   });
 
   test("AW-09 & AW-10: 57-row pagination, sorting, and Namespace -> Controller Kind drill-down", async ({
@@ -195,6 +232,16 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
 
     await page.goto("/dashboard/2");
     await expect(page.getByRole("cell", { name: "ns-01" })).toBeVisible();
+
+    // R12: Exercise numeric column sorting in both directions on the paginated table
+    const firstDataRow = () => page.locator("tbody tr").nth(1).locator("td").first();
+    await expect(firstDataRow()).toHaveText("ns-01");
+    await page.getByRole("button", { name: "CPU" }).click();
+    await expect(firstDataRow()).toHaveText("ns-01");
+    await page.getByRole("button", { name: "CPU" }).click();
+    await expect(firstDataRow()).toHaveText("ns-57");
+    await page.getByRole("button", { name: "Total cost" }).click();
+    await expect(firstDataRow()).toHaveText("ns-01");
 
     await page.getByRole("button", { name: /^Next/i }).click();
     await expect(page.getByRole("cell", { name: "ns-26" })).toBeVisible();
@@ -251,9 +298,9 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible();
   });
 
-  // R10: Synchronize slow 14d request start & completion before asserting post-stale state.
-  // Known product regression (AW-12): late cancelled response clears newer table results.
-  test.fail(
+  // R10: Complete navigation, setup, and fresh-result assertions BEFORE arming test.fail(),
+  // then synchronize slow 14d response finish and assert post-stale application state.
+  test(
     "AW-12 (known product regression): late cancelled response must not clear newer table results",
     async ({ page, api }) => {
       let markSlowStarted!: () => void;
@@ -323,10 +370,18 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       await page.getByLabel("Window").selectOption("24h");
       await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible();
 
+      // Arm expected failure ONLY after setup and fresh-result isolation are verified
+      test.fail(
+        true,
+        "AW-12 regression on main (6f832194): late cancelled allocation response clears newer CostAllocationTable rows.",
+      );
+
       releaseSlow();
-      await slowResponsePromise;
-      // Known defect: cancelled branch clears table so fresh-ns disappears after 14d resolves
-      await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible({ timeout: 1500 });
+      const slowResp = await slowResponsePromise;
+      await slowResp.finished();
+      // Wait for React state to settle after the stale response resolves, then verify fresh-ns survives
+      await expect(page.getByText("No allocation data available.")).toBeHidden({ timeout: 2000 });
+      await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible();
     },
   );
 });

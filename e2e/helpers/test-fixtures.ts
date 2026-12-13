@@ -1,4 +1,4 @@
-import { test as base, expect } from "@playwright/test";
+import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
 import {
   installStrictApiFixtures,
   type ApiMockOptions,
@@ -14,10 +14,64 @@ export interface OpenCostFixtures {
       requests: RecordedApiRequest[];
       unhandled: string[];
     }>;
+    /** Install strict fixtures on any manually created page/context so its unhandled requests are asserted on teardown (R20). */
+    trackPage: (
+      extraPage: Page,
+      options?: ApiMockOptions,
+    ) => Promise<{ requests: RecordedApiRequest[]; unhandled: string[] }>;
   };
   skipTutorialSeed: boolean;
   /** Optional ISO timestamp to freeze browser Date before page startup (R09). */
   fixedNow: string | null;
+}
+
+/**
+ * Engine-compatible clipboard capture (R19):
+ * Uses native clipboard permissions on Chromium, and a navigator.clipboard.writeText
+ * capture shim on Firefox/WebKit where Playwright rejects clipboard-read permission.
+ */
+export async function setupClipboardCapture(
+  context: BrowserContext,
+  page: Page,
+  browserName: string,
+): Promise<void> {
+  if (browserName === "chromium") {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    return;
+  }
+  await page.addInitScript(() => {
+    (window as unknown as { __capturedClipboard?: string }).__capturedClipboard = "";
+    const orig = navigator.clipboard?.writeText?.bind(navigator.clipboard);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          (window as unknown as { __capturedClipboard?: string }).__capturedClipboard = text;
+          if (orig) {
+            try {
+              await orig(text);
+            } catch {
+              // Ignore headless permission rejection after capturing text
+            }
+          }
+        },
+        readText: async () =>
+          (window as unknown as { __capturedClipboard?: string }).__capturedClipboard ?? "",
+      },
+    });
+  });
+}
+
+export async function readCapturedClipboard(
+  page: Page,
+  browserName: string,
+): Promise<string> {
+  if (browserName === "chromium") {
+    return page.evaluate(() => navigator.clipboard.readText());
+  }
+  return page.evaluate(
+    () => (window as unknown as { __capturedClipboard?: string }).__capturedClipboard ?? "",
+  );
 }
 
 export const test = base.extend<OpenCostFixtures>({
@@ -36,13 +90,17 @@ export const test = base.extend<OpenCostFixtures>({
       }
 
       let state = await installStrictApiFixtures(page);
+      const trackedStates: Array<{ requests: RecordedApiRequest[]; unhandled: string[] }> = [];
 
       await use({
         get requests() {
           return state.requests;
         },
         get unhandled() {
-          return state.unhandled;
+          return [
+            ...state.unhandled,
+            ...trackedStates.flatMap((s) => s.unhandled),
+          ];
         },
         clear() {
           state.requests.length = 0;
@@ -52,7 +110,17 @@ export const test = base.extend<OpenCostFixtures>({
           state = await installStrictApiFixtures(page, options);
           return state;
         },
+        async trackPage(extraPage: Page, options?: ApiMockOptions) {
+          const extraState = await installStrictApiFixtures(extraPage, options);
+          trackedStates.push(extraState);
+          return extraState;
+        },
       });
+
+      const allUnhandled = [
+        ...state.unhandled,
+        ...trackedStates.flatMap((s) => s.unhandled),
+      ];
 
       if (testInfo.status !== testInfo.expectedStatus) {
         await testInfo.attach("api-requests.json", {
@@ -60,7 +128,7 @@ export const test = base.extend<OpenCostFixtures>({
             {
               testTitle: testInfo.title,
               project: testInfo.project.name,
-              unhandled: state.unhandled,
+              unhandled: allUnhandled,
               requests: state.requests,
             },
             null,
@@ -71,8 +139,8 @@ export const test = base.extend<OpenCostFixtures>({
       }
 
       expect(
-        state.unhandled,
-        `Unexpected unhandled API or third-party requests: ${state.unhandled.join("; ")}`,
+        allUnhandled,
+        `Unexpected unhandled API or third-party requests: ${allUnhandled.join("; ")}`,
       ).toEqual([]);
     },
     { auto: true },

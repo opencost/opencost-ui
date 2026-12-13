@@ -1,6 +1,10 @@
-import { test, expect } from "./helpers/test-fixtures";
+import {
+  test,
+  expect,
+  setupClipboardCapture,
+  readCapturedClipboard,
+} from "./helpers/test-fixtures";
 import { parseCsv } from "./helpers/csv";
-import { installStrictApiFixtures } from "./helpers/api-fixtures";
 
 // Intent: E2E-01..05 Cross-page user acceptance journeys.
 test.describe("Cross-page acceptance journeys (E2E-01..05)", () => {
@@ -33,15 +37,16 @@ test.describe("Cross-page acceptance journeys (E2E-01..05)", () => {
   test("E2E-02: create dashboard, add widgets, save, duplicate, share, import in clean context, and delete duplicate", async ({
     browser,
     baseURL,
+    browserName,
+    api,
   }) => {
-    const senderCtx = await browser.newContext({
-      permissions: ["clipboard-read", "clipboard-write"],
-    });
+    const senderCtx = await browser.newContext();
     const page = await senderCtx.newPage();
+    await setupClipboardCapture(senderCtx, page, browserName);
     await page.addInitScript(() => {
       window.localStorage.setItem("opencost-tutorial-wizard-completed", "1");
     });
-    await installStrictApiFixtures(page);
+    await api.trackPage(page);
 
     await page.goto(`${baseURL}/dashboards`);
     await page.getByRole("button", { name: /Create Dashboard/i }).click();
@@ -63,14 +68,14 @@ test.describe("Cross-page acceptance journeys (E2E-01..05)", () => {
     const dupUrl = page.url();
 
     await page.getByRole("button", { name: "Share" }).click();
-    const shareUrl = await page.evaluate(() => navigator.clipboard.readText());
+    const shareUrl = await readCapturedClipboard(page, browserName);
 
     const rxCtx = await browser.newContext();
     const rxPage = await rxCtx.newPage();
     await rxPage.addInitScript(() => {
       window.localStorage.setItem("opencost-tutorial-wizard-completed", "1");
     });
-    await installStrictApiFixtures(rxPage);
+    await api.trackPage(rxPage);
 
     await rxPage.goto(shareUrl);
     await rxPage.getByRole("button", { name: "Import Dashboard" }).click();
@@ -91,6 +96,7 @@ test.describe("Cross-page acceptance journeys (E2E-01..05)", () => {
 
   test("E2E-03: private allocation report with custom UTC window, 2 measures, filter suggestion, save, favorite, reload, CSV, and Save As Copy", async ({
     page,
+    api,
   }) => {
     await page.goto("/reports");
     await page.getByRole("button", { name: /Create Report/i }).click();
@@ -99,10 +105,29 @@ test.describe("Cross-page acceptance journeys (E2E-01..05)", () => {
     await modal.locator("select").nth(1).selectOption("private");
     await modal.getByRole("button", { name: "Create Report" }).click();
 
+    // Custom UTC date range
+    await page.locator("#report-window-preset").selectOption("custom");
+    await page.locator("#report-window-start").fill("2026-02-01");
+    await page.locator("#report-window-end").fill("2026-02-07");
+
+    // 2 measures (CPU + RAM)
     await page.locator("select").filter({ hasText: "Total Cost" }).first().selectOption("cpuCost");
     await page.getByRole("button", { name: /\+ Add Measure/i }).click();
     await page.locator("select").filter({ hasText: "Total Cost" }).nth(1).selectOption("ramCost");
     await expect(page.getByText("$24.00").first()).toBeVisible();
+
+    // Filter suggestion from autocomplete
+    await page.getByRole("button", { name: "+ Add Filter Group" }).click();
+    const filterInput = page.locator("aside input[type='text'], aside input:not([type])").last();
+    await filterInput.click();
+    await page.getByRole("button", { name: "apps" }).first().click();
+    await expect
+      .poll(() =>
+        api.requests.some(
+          (r) => r.path === "/allocation/compute" && (r.params.filter || "").includes("apps"),
+        ),
+      )
+      .toBe(true);
 
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.getByRole("button", { name: /Favorite/i }).click();
@@ -130,15 +155,16 @@ test.describe("Cross-page acceptance journeys (E2E-01..05)", () => {
   test("E2E-04: Settings EUR currency + Cloud report share/import produces EUR UI on sender, USD UI on receiver, and identical numeric CSV", async ({
     browser,
     baseURL,
+    browserName,
+    api,
   }) => {
-    const senderCtx = await browser.newContext({
-      permissions: ["clipboard-read", "clipboard-write"],
-    });
+    const senderCtx = await browser.newContext();
     const senderPage = await senderCtx.newPage();
+    await setupClipboardCapture(senderCtx, senderPage, browserName);
     await senderPage.addInitScript(() => {
       window.localStorage.setItem("opencost-tutorial-wizard-completed", "1");
     });
-    await installStrictApiFixtures(senderPage);
+    await api.trackPage(senderPage);
 
     await senderPage.goto(`${baseURL}/settings`);
     await senderPage.getByLabel("Default Currency").selectOption("EUR");
@@ -166,14 +192,14 @@ test.describe("Cross-page acceptance journeys (E2E-01..05)", () => {
       .locator("tr", { hasText: "EUR Cloud Report" })
       .getByRole("button", { name: "Share report" })
       .click();
-    const shareUrl = await senderPage.evaluate(() => navigator.clipboard.readText());
+    const shareUrl = await readCapturedClipboard(senderPage, browserName);
 
     const rxCtx = await browser.newContext();
     const rxPage = await rxCtx.newPage();
     await rxPage.addInitScript(() => {
       window.localStorage.setItem("opencost-tutorial-wizard-completed", "1");
     });
-    await installStrictApiFixtures(rxPage);
+    await api.trackPage(rxPage);
 
     await rxPage.goto(shareUrl);
     await rxPage.getByRole("button", { name: "Import Report" }).click();

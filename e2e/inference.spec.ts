@@ -174,6 +174,17 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
       await metricSelect.selectOption("costPerMillionTokens");
       await expect(rateWidget).toContainText("$12.000");
     }
+
+    // R04: Exercise AI Inference Idle Cost widget sort & order controls
+    await filterButtons.nth(2).click();
+    const idleSort = page.getByLabel("Sort by").first();
+    const idleOrder = page.getByLabel("Order").first();
+    await idleSort.selectOption("idleFraction");
+    await expect(idleSort).toHaveValue("idleFraction");
+    await idleOrder.selectOption("asc");
+    await expect(idleOrder).toHaveValue("asc");
+    await idleOrder.selectOption("desc");
+    await expect(idleOrder).toHaveValue("desc");
   });
 
   test("IN-06: HTTP 501 disabled, 504 timeout, and 500 error recovery display exact messages", async ({

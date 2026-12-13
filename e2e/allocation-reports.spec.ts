@@ -119,6 +119,16 @@ test.describe("Allocation reports (AL-01..10)", () => {
     await expect(
       page.getByRole("cell", { name: "namespace,cluster-day-totalCost" }),
     ).toBeVisible();
+
+    // R04: Last 14 days & Last 30 days presets + all 6 chart types
+    for (const preset of ["last14", "last30", "yesterday"] as const) {
+      await page.locator("#report-window-preset").selectOption(preset);
+      await expect(page.locator("#report-window-preset")).toHaveValue(preset);
+    }
+    for (const chartType of ["stackedArea", "line", "stackedBar", "pie", "table", "bar"] as const) {
+      await page.locator("#report-chart-type").selectOption(chartType);
+      await expect(page.locator("#report-chart-type")).toHaveValue(chartType);
+    }
     expect(api.unhandled).toEqual([]);
   });
 

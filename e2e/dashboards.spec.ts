@@ -1,6 +1,10 @@
-import { test, expect } from "./helpers/test-fixtures";
+import {
+  test,
+  expect,
+  setupClipboardCapture,
+  readCapturedClipboard,
+} from "./helpers/test-fixtures";
 import { encodeSharePayload } from "../app/lib/share-encoding";
-import { installStrictApiFixtures } from "./helpers/api-fixtures";
 
 // Intent: DB-01..18 Dashboard catalog, URL filter persistence, create/edit/duplicate/delete,
 // layout save-vs-cancel & resize, real sender-to-receiver share/import, clipboard denial, and compatibility widgets.
@@ -34,8 +38,12 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
     await page.getByPlaceholder(/Search dashboards/i).fill("");
     await expect(table.getByRole("link", { name: "Home" })).toBeVisible();
 
-    const tagSelect = page.locator("select").first();
-    await tagSelect.selectOption("cloud");
+    // Test Tag + Scope + Owner URL filter intersection & reload persistence (R02)
+    await expect(page).not.toHaveURL(/q=/);
+    const selects = page.locator("select");
+    await selects.nth(0).selectOption("cloud");
+    await selects.nth(1).selectOption("public");
+    await selects.nth(2).selectOption("You");
     await expect(page).toHaveURL(/tag=cloud/);
     await page.reload();
     await expect(table.getByRole("link", { name: "Cloud Cost" })).toBeVisible();
@@ -141,34 +149,49 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
     await expect(page.getByText("Dashboard not found")).toBeVisible();
   });
 
-  test("DB-13 & DB-14 (R03): real sender Share button -> clipboard URL -> isolated receiver Dismiss then Import + denial fallback", async ({
+  test("DB-13 & DB-14 (R03): real sender Share button -> clipboard URL -> isolated receiver Dismiss then Import + list/detail denial fallback", async ({
     browser,
     baseURL,
+    browserName,
+    api,
   }) => {
-    // Sender context with clipboard permissions
-    const senderCtx = await browser.newContext({
-      permissions: ["clipboard-read", "clipboard-write"],
-    });
+    const senderCtx = await browser.newContext();
     const senderPage = await senderCtx.newPage();
+    await setupClipboardCapture(senderCtx, senderPage, browserName);
     await senderPage.addInitScript(() => {
       window.localStorage.setItem("opencost-tutorial-wizard-completed", "1");
     });
-    const senderApi = await installStrictApiFixtures(senderPage);
+    await api.trackPage(senderPage);
 
-    // Create a Unicode dashboard in sender UI and share it via visible Share button
+    // Create a Unicode dashboard WITH widgets, custom spans, description, and tags in sender UI
     await senderPage.goto(`${baseURL}/dashboards`);
     await senderPage.getByRole("button", { name: /Create Dashboard/i }).click();
     const modal = senderPage.locator(".cds--modal.is-visible");
     await modal.getByLabel("Dashboard Name").fill("Shared 日本語 Board");
-    await modal.getByLabel("Description").fill("Sender created");
+    await modal.getByLabel("Description").fill("Sender preserved description");
     await modal.getByLabel("Tags").fill("café");
     await modal.getByRole("button", { name: "Add" }).click();
     await modal.getByRole("button", { name: "Create Dashboard" }).click();
     await expect(senderPage.getByRole("heading", { name: "Shared 日本語 Board" })).toBeVisible();
 
+    // Add 2 widgets with distinct spans so order + spans + widget types are preserved across import
+    await senderPage.getByRole("button", { name: "Add Widgets" }).click();
+    await senderPage.getByText("Add Widget").first().click();
+    let addModal = senderPage.locator(".cds--modal.is-visible");
+    await addModal.getByLabel("Widget Type").selectOption("summary-cards");
+    await addModal.getByLabel("Column span").selectOption("4");
+    await addModal.getByRole("button", { name: "Add" }).click();
+
+    await senderPage.getByText("Add Widget").first().click();
+    addModal = senderPage.locator(".cds--modal.is-visible");
+    await addModal.getByLabel("Widget Type").selectOption("assets-visualization");
+    await addModal.getByLabel("Column span").selectOption("2");
+    await addModal.getByRole("button", { name: "Add" }).click();
+    await senderPage.getByRole("button", { name: "Save Layout" }).click();
+
     await senderPage.getByRole("button", { name: "Share" }).click();
     await expect(senderPage.getByText("Link copied!")).toBeVisible();
-    const copiedUrl = await senderPage.evaluate(() => navigator.clipboard.readText());
+    const copiedUrl = await readCapturedClipboard(senderPage, browserName);
     expect(copiedUrl).toContain("/dashboards?share=");
 
     // Receiver context: first Dismiss (creates nothing), then reopen and Import
@@ -177,25 +200,43 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
     await rxPage.addInitScript(() => {
       window.localStorage.setItem("opencost-tutorial-wizard-completed", "1");
     });
-    const rxApi = await installStrictApiFixtures(rxPage);
+    await api.trackPage(rxPage);
 
     await rxPage.goto(copiedUrl);
     await expect(rxPage.getByText("Shared 日本語 Board")).toBeVisible();
-    // Transient share param consumed from URL
     await expect(rxPage).toHaveURL(/\/dashboards$/);
     await rxPage.getByRole("button", { name: "Dismiss" }).click();
     await expect(
       rxPage.locator("table").getByRole("link", { name: "Shared 日本語 Board" }),
     ).toBeHidden();
 
-    // Reopen exact copied URL and Import
+    // Reopen exact copied URL and Import -> verify description, tags, widget order & spans survive reload
     await rxPage.goto(copiedUrl);
     await rxPage.getByRole("button", { name: "Import Dashboard" }).click();
     await expect(rxPage.getByRole("heading", { name: "Shared 日本語 Board" })).toBeVisible();
+    await expect(rxPage.getByText("Sender preserved description")).toBeVisible();
     await rxPage.reload();
     await expect(rxPage.getByRole("heading", { name: "Shared 日本語 Board" })).toBeVisible();
 
-    // DB-14: Clipboard denial on detail shows Copy failed
+    const importedBoard = await rxPage.evaluate(() => {
+      const all = JSON.parse(window.localStorage.getItem("opencost-dashboards-v2") || "[]");
+      return all.find((d: { name: string }) => d.name === "Shared 日本語 Board");
+    });
+    expect(importedBoard).toMatchObject({
+      name: "Shared 日本語 Board",
+      description: "Sender preserved description",
+      tags: ["café"],
+    });
+    expect(
+      importedBoard.widgets
+        .slice(-2)
+        .map((w: { type: string; gridSize: string }) => [w.type, w.gridSize]),
+    ).toEqual([
+      ["summary-cards", "4"],
+      ["assets-visualization", "2"],
+    ]);
+
+    // DB-14: Clipboard denial on BOTH detail view and catalog list view
     await senderPage.evaluate(() => {
       Object.defineProperty(navigator, "clipboard", {
         value: { writeText: () => Promise.reject(new Error("Permission denied")) },
@@ -205,8 +246,17 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
     await senderPage.getByRole("button", { name: "Share" }).click();
     await expect(senderPage.getByText("Copy failed")).toBeVisible();
 
-    expect(senderApi.unhandled).toEqual([]);
-    expect(rxApi.unhandled).toEqual([]);
+    await senderPage.goto(`${baseURL}/dashboards`);
+    await senderPage.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: () => Promise.reject(new Error("Permission denied")) },
+        configurable: true,
+      });
+    });
+    const listRow = senderPage.locator("tr", { hasText: "Shared 日本語 Board" });
+    await listRow.getByRole("button", { name: "Share dashboard" }).click();
+    await expect(senderPage.getByText(/copy|failed/i).first()).toBeVisible();
+
     await senderCtx.close();
     await receiverCtx.close();
   });
@@ -235,5 +285,14 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
     await expect(page.getByText("Dashboard not found")).toBeVisible();
     await page.getByRole("button", { name: "Back to Dashboards" }).click();
     await expect(page).toHaveURL(/\/dashboards$/);
+
+    // DB-15: Corrupt localStorage recovers cleanly to the 5 default dashboards
+    await page.evaluate(() => {
+      window.localStorage.setItem("opencost-dashboards-v2", "{corrupt-json");
+    });
+    await page.reload();
+    for (const name of ["Home", "Allocations", "Cloud Cost", "Infra Assets", "AI Inference Costs"]) {
+      await expect(page.locator("table").getByRole("link", { name })).toBeVisible();
+    }
   });
 });

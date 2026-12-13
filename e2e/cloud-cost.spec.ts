@@ -31,16 +31,49 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       ).toBe(true);
     }
 
-    // All 6 Breakdowns
+    // All 6 Breakdowns + Date ranges with discriminating rendered rows (R04)
+    await api.install({
+      overrides: {
+        "/cloudCost/view/table": async (req, route) => {
+          const agg = req.params.aggregate || "provider";
+          const win = req.params.window || "7d";
+          if (agg === "item") {
+            await route.fulfill({
+              status: 200,
+              json: {
+                code: 200,
+                data: [
+                  {
+                    name: "aws/ec2/i-web-1",
+                    labelName: "web-prod-1",
+                    providerID: "i-web-1",
+                    cost: 90,
+                    kubernetesPercent: 0.5,
+                  },
+                ],
+              },
+            });
+            return;
+          }
+          await route.fulfill({
+            status: 200,
+            json: {
+              code: 200,
+              data: [
+                { name: `cloud-${agg}-${win}`, cost: 120, kubernetesPercent: 0.4 },
+              ],
+            },
+          });
+        },
+      },
+    });
+    for (const win of ["24h", "14d", "lastweek"]) {
+      await page.getByLabel("Date range").first().selectOption(win);
+      await expect(page.getByText(`cloud-provider-${win}`).first()).toBeVisible();
+    }
     for (const agg of ["accountID", "invoiceEntityID", "service", "category", "provider"]) {
       await page.getByLabel("Breakdown").first().selectOption(agg);
-      await expect
-        .poll(() =>
-          api.requests.some(
-            (r) => r.path === "/cloudCost/view/table" && r.params.aggregate === agg,
-          ),
-        )
-        .toBe(true);
+      await expect(page.getByText(`cloud-${agg}-lastweek`).first()).toBeVisible();
     }
 
     // Item breakdown & item modal

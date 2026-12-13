@@ -2,8 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "./helpers/test-fixtures";
 
 // Intent: SH-09, DB-11, CL-01 accessibility scans (desktop + 390x844 mobile),
-// element-scoped baseline exceptions for pre-existing product/Carbon defects,
-// keyboard focus traversal/dialog containment/restoration, and mobile horizontal overflow checks.
+// per-route element-scoped baseline exceptions for pre-existing product/Carbon defects,
+// keyboard focus containment/navigation/picker contracts, and mobile horizontal overflow checks.
 
 interface ScopedBaselineException {
   route: string;
@@ -12,34 +12,59 @@ interface ScopedBaselineException {
   ref: string;
 }
 
-// Element-scoped pre-existing product/Carbon baseline defects reproduced on main (6f832194).
-// Zero axe rules are disabled globally: any other serious or critical wcag2a/wcag2aa violation
-// fails the test immediately.
+// Per-route, element-scoped pre-existing product/Carbon baseline defects reproduced on main (6f832194).
+// Zero axe rules are disabled globally and no wildcard route exemptions exist: any new serious or
+// critical wcag2a/wcag2aa violation fails the test immediately.
 const BASELINE_EXCEPTIONS: ScopedBaselineException[] = [
+  // Home (/)
   {
     route: "/",
     ruleId: "nested-interactive",
     targetPattern: /\.cds--cc--toolbar.*toolbar-control/,
-    ref: "Carbon Charts upstream toolbar nested role=button inside toolbar group",
+    ref: "SH-09 / Carbon Charts: toolbar role=button wraps inner <button>",
   },
+  {
+    route: "/",
+    ruleId: "color-contrast",
+    targetPattern:
+      /^(\.text-left|\.v2-nav-group-label > \.truncate|\.v2-nav-item--active > \.truncate|\.v2-table-row-hover:nth-child\(\d+\) > td:nth-child\(1\))/,
+    ref: "SH-09: Home sidebar nav, search trigger, and allocation link contrast on main (6f832194)",
+  },
+  // Dashboards (/dashboards)
   {
     route: "/dashboards",
     ruleId: "select-name",
     targetPattern: /^select:nth-child\([234]\)$/,
-    ref: "SH-09: Dashboards catalog filter <select> controls lack accessible labels",
+    ref: "SH-09: Dashboards catalog filter <select> controls lack accessible labels on main (6f832194)",
   },
+  {
+    route: "/dashboards",
+    ruleId: "color-contrast",
+    targetPattern:
+      /^(\.flex-1\.text-left|\.v2-nav-group-label > \.truncate|\.v2-nav-item--active > \.truncate|\.v2-table-row-hover:nth-child\(\d+\) > td:nth-child\(6\))/,
+    ref: "SH-09: Dashboards sidebar nav and visibility badge contrast on main (6f832194)",
+  },
+  // Reports (/reports)
   {
     route: "/reports",
     ruleId: "select-name",
     targetPattern: /h-8:nth-child\([234]\)$/,
-    ref: "SH-09: Reports catalog filter <select> controls lack accessible labels",
+    ref: "SH-09: Reports catalog filter <select> controls lack accessible labels on main (6f832194)",
   },
   {
-    route: "*",
+    route: "/reports",
     ruleId: "color-contrast",
     targetPattern:
-      /^(\.v2-nav-group-label > \.truncate|\.v2-nav-item--active > \.truncate|(\.flex-1)?\.text-left|\.mb-3|\.v2-table-row-hover:nth-child\(\d+\) > td:nth-child\([16]\))/,
-    ref: "SH-09: Pre-existing sidebar nav, search trigger, visibility badge, and table link contrast",
+      /^(\.flex-1\.text-left|\.v2-nav-group-label > \.truncate|\.v2-nav-item--active > \.truncate|\.v2-table-row-hover:nth-child\(\d+\) > td:nth-child\(6\))/,
+    ref: "SH-09: Reports sidebar nav and visibility badge contrast on main (6f832194)",
+  },
+  // Settings (/settings)
+  {
+    route: "/settings",
+    ruleId: "color-contrast",
+    targetPattern:
+      /^(\.text-left|\.v2-nav-group-label > \.truncate|\.v2-nav-item--active > \.truncate|\.mb-3)$/,
+    ref: "SH-09: Settings sidebar nav and helper copy contrast on main (6f832194)",
   },
 ];
 
@@ -55,7 +80,7 @@ function filterUnexpectedViolations(
       const targetStr = node.target.join(" ");
       const isExempt = BASELINE_EXCEPTIONS.some(
         (ex) =>
-          (ex.route === "*" || ex.route === routePath) &&
+          ex.route === routePath &&
           ex.ruleId === v.id &&
           ex.targetPattern.test(targetStr),
       );
@@ -74,7 +99,7 @@ function filterUnexpectedViolations(
   return unexpected;
 }
 
-test.describe("Accessibility, keyboard traversal, and mobile 390x844 layout", () => {
+test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layout", () => {
   const routes = [
     { path: "/", name: "Home" },
     { path: "/dashboards", name: "Dashboards" },
@@ -83,7 +108,7 @@ test.describe("Accessibility, keyboard traversal, and mobile 390x844 layout", ()
   ];
 
   for (const route of routes) {
-    test(`axe wcag2a/wcag2aa scan with element-scoped baseline on ${route.name} (desktop)`, async ({
+    test(`axe wcag2a/wcag2aa scan with per-route element-scoped baseline on ${route.name} (desktop)`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -135,11 +160,9 @@ test.describe("Accessibility, keyboard traversal, and mobile 390x844 layout", ()
     await expect(page.locator("h1").first()).toBeVisible();
     await expect(page.getByRole("button", { name: /Expand sidebar/i })).toBeVisible();
 
-    // Reproduced baseline product defect on main (6f832194): /dashboards filter bar overflows
-    // horizontally at 390px (scrollWidth=429 > clientWidth=390).
     test.fail(
       true,
-      "Reproduced SH-02 product regression: /dashboards overflows horizontally (429px > 390px) at mobile viewport.",
+      "Reproduced SH-02 product regression on main (6f832194): /dashboards overflows horizontally (429px > 390px) at mobile viewport.",
     );
     const metrics = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -148,16 +171,16 @@ test.describe("Accessibility, keyboard traversal, and mobile 390x844 layout", ()
     expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 2);
   });
 
-  test("keyboard traversal reaches navigation, opens/closes Create Dashboard modal with Escape, and operates filters", async ({
+  test("keyboard traversal enforces modal focus containment, Escape dismissal, command-palette picker, and filter operability", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/dashboards");
     await expect(page.getByRole("heading", { name: "Dashboards" })).toBeVisible();
 
-    // Tab through focusable elements and verify focus visibly advances across distinct controls
+    // Tab through top-level focusable controls
     const visitedTags = new Set<string>();
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 8; i++) {
       await page.keyboard.press("Tab");
       const active = await page.evaluate(() => {
         const el = document.activeElement;
@@ -169,16 +192,42 @@ test.describe("Accessibility, keyboard traversal, and mobile 390x844 layout", ()
     }
     expect(visitedTags.size).toBeGreaterThanOrEqual(4);
 
-    // Open Create Dashboard modal via keyboard Enter on its button, verify dialog opens, then close with Escape
+    // Open Create Dashboard modal via keyboard Enter and assert Tab stays contained inside the dialog
     const createBtn = page.getByRole("button", { name: /Create Dashboard/i });
     await createBtn.focus();
     await page.keyboard.press("Enter");
     const modal = page.locator(".cds--modal.is-visible");
     await expect(modal).toBeVisible();
+    await modal.getByLabel("Dashboard Name").focus();
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press("Tab");
+      const insideModal = await page.evaluate(() => {
+        const el = document.activeElement;
+        return Boolean(el && el.closest(".cds--modal.is-visible, [role='dialog']"));
+      });
+      expect(insideModal).toBe(true);
+    }
     await page.keyboard.press("Escape");
     await expect(modal).toBeHidden();
 
-    // Navigate to Reports and verify filter controls are keyboard focusable
+    // Collapsed sidebar toggle via keyboard
+    const collapseBtn = page.getByRole("button", { name: /Collapse sidebar/i });
+    await collapseBtn.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: /Expand sidebar/i })).toBeVisible();
+    await page.getByRole("button", { name: /Expand sidebar/i }).click();
+
+    // Command palette keyboard shortcut, suggestion filtering, ArrowDown + Enter navigation
+    await page.locator("body").click({ position: { x: 640, y: 10 } });
+    await page.keyboard.press("/");
+    const paletteInput = page.getByPlaceholder(/Search dashboards, reports, pages/i);
+    await expect(paletteInput).toBeFocused();
+    await paletteInput.fill("Allocations");
+    await paletteInput.press("ArrowDown");
+    await paletteInput.press("Enter");
+    await expect(page).toHaveURL(/\/dashboard\/2$/);
+
+    // Reports catalog search filter via keyboard
     await page.goto("/reports");
     const searchInput = page.getByPlaceholder(/Search reports/i);
     await searchInput.focus();

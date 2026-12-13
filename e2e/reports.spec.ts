@@ -1,6 +1,10 @@
-import { test, expect } from "./helpers/test-fixtures";
+import {
+  test,
+  expect,
+  setupClipboardCapture,
+  readCapturedClipboard,
+} from "./helpers/test-fixtures";
 import { parseCsv } from "./helpers/csv";
-import { installStrictApiFixtures } from "./helpers/api-fixtures";
 
 // Intent: RP-01..19 Reports catalog, draft/run/save-vs-cancel/copy/favorite persistence,
 // real sender-to-receiver share/import, parsed CSV export, and fixed-clock UTC/DST/leap-day bounds.
@@ -25,6 +29,19 @@ test.describe("Reports catalog and lifecycle (RP-01..19)", () => {
     await page.reload();
     await expect(page.getByRole("link", { name: "Cluster Cost Breakdown" })).toBeVisible();
     await page.getByPlaceholder(/Search reports/i).fill("");
+    await expect(page).not.toHaveURL(/q=Cluster/);
+
+    // R02: Tag + Visibility + Owner URL filter intersection survives reload
+    const catalogSelects = page.locator("select");
+    await catalogSelects.nth(0).selectOption("cost");
+    await catalogSelects.nth(1).selectOption("public");
+    await catalogSelects.nth(2).selectOption("You");
+    await expect(page).toHaveURL(/tag=cost/);
+    await page.reload();
+    await expect(page.getByRole("link", { name: "Namespace Cost Trend" })).toBeVisible();
+    await page.locator("select").nth(0).selectOption("all");
+    await page.locator("select").nth(1).selectOption("all");
+    await page.locator("select").nth(2).selectOption("all");
 
     // Create report
     await page.getByRole("button", { name: /Create Report/i }).click();
@@ -141,6 +158,15 @@ test.describe("Reports catalog and lifecycle (RP-01..19)", () => {
     expect(parsed[0]).toEqual(["Namespace", "CPU Cost"]);
     expect(parsed.slice(1).find((r) => r[0] === "team-a")?.[1]).toBe("11.5");
 
+    // RP-11: Toggle Favorite and verify persistence across reload
+    await page.getByRole("button", { name: /Favorite/i }).click();
+    await page.reload();
+    const favPersisted = await page.evaluate(() => {
+      const reps = JSON.parse(window.localStorage.getItem("opencost-reports-v1") || "[]");
+      return reps.find((r: { id: string }) => r.id === "report-1")?.favorite;
+    });
+    expect(favPersisted).toBe(true);
+
     // RP-10: Advance clock for distinct ID, mutate draft to ramCost, Save As Copy -> original stays cpuCost
     await page.clock.fastForward(1500);
     await page.locator("select").filter({ hasText: "Total Cost" }).first().selectOption("ramCost");
@@ -155,41 +181,51 @@ test.describe("Reports catalog and lifecycle (RP-01..19)", () => {
     await expect(page.getByText("CPU Cost by Namespace")).toBeVisible();
   });
 
-  test("RP-14 & RP-15 (R03): real sender Share report -> clipboard URL -> isolated receiver Dismiss then Import", async ({
+  test("RP-14 & RP-15 (R03 & R19): real sender Share report -> clipboard URL -> isolated receiver Dismiss then Import + denial fallback", async ({
     browser,
     baseURL,
+    browserName,
+    api,
   }) => {
-    const senderCtx = await browser.newContext({
-      permissions: ["clipboard-read", "clipboard-write"],
-    });
+    const senderCtx = await browser.newContext();
     const senderPage = await senderCtx.newPage();
+    await setupClipboardCapture(senderCtx, senderPage, browserName);
     await senderPage.addInitScript(() => {
       window.localStorage.setItem("opencost-tutorial-wizard-completed", "1");
     });
-    const senderApi = await installStrictApiFixtures(senderPage);
+    await api.trackPage(senderPage);
 
-    // Create a Cloud Cost report with Unicode name in sender, then share from catalog
+    // Create a Cloud Cost report with Unicode name, modify + SAVE query/metadata, then share from catalog
     await senderPage.goto(`${baseURL}/reports`);
     await senderPage.getByRole("button", { name: /Create Report/i }).click();
     const modal = senderPage.locator(".cds--modal.is-visible");
     await modal.getByLabel("Report Name").fill("Shared 日本語 Report");
+    await modal.getByLabel("Description").fill("Saved cloud query");
+    await modal.getByLabel("Tags").fill("finops");
+    await modal.getByRole("button", { name: "Add" }).click();
     await modal.locator("select").first().selectOption("cloudCost");
     await modal.getByRole("button", { name: "Create Report" }).click();
     await expect(senderPage.getByText("Cloud Cost by Provider")).toBeVisible();
 
+    // Change query (ListCost + Table) and Save so import verifies changed saved query after reload
+    await senderPage.locator("#report-cloud-metric").selectOption("ListCost");
+    await senderPage.locator("#report-chart-type").selectOption("table");
+    await senderPage.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(senderPage.getByText("Report saved.")).toBeVisible();
+
     await senderPage.getByRole("button", { name: /Back to Reports/i }).click();
     const row = senderPage.locator("tr", { hasText: "Shared 日本語 Report" });
     await row.getByRole("button", { name: "Share report" }).click();
-    const copiedUrl = await senderPage.evaluate(() => navigator.clipboard.readText());
+    const copiedUrl = await readCapturedClipboard(senderPage, browserName);
     expect(copiedUrl).toContain("/reports?share=");
 
-    // Isolated receiver context: Dismiss creates nothing, then Import preserves Cloud Cost query
+    // Isolated receiver context: Dismiss creates nothing, then Import preserves changed query + metadata after reload
     const receiverCtx = await browser.newContext();
     const rxPage = await receiverCtx.newPage();
     await rxPage.addInitScript(() => {
       window.localStorage.setItem("opencost-tutorial-wizard-completed", "1");
     });
-    const rxApi = await installStrictApiFixtures(rxPage);
+    await api.trackPage(rxPage);
 
     await rxPage.goto(copiedUrl);
     await expect(rxPage.getByText("Shared 日本語 Report")).toBeVisible();
@@ -200,10 +236,20 @@ test.describe("Reports catalog and lifecycle (RP-01..19)", () => {
     await rxPage.goto(copiedUrl);
     await rxPage.getByRole("button", { name: "Import Report" }).click();
     await expect(rxPage.getByRole("heading", { name: "Shared 日本語 Report" })).toBeVisible();
-    await expect(rxPage.getByText("Cloud Cost by Provider")).toBeVisible();
+    await rxPage.reload();
+    await expect(rxPage.locator("#report-cloud-metric")).toHaveValue("ListCost");
+    await expect(rxPage.locator("#report-chart-type")).toHaveValue("table");
 
-    expect(senderApi.unhandled).toEqual([]);
-    expect(rxApi.unhandled).toEqual([]);
+    // Clipboard denial fallback on report list view
+    await senderPage.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: () => Promise.reject(new Error("Permission denied")) },
+        configurable: true,
+      });
+    });
+    await row.getByRole("button", { name: "Share report" }).click();
+    await expect(senderPage.getByText(/copy|failed/i).first()).toBeVisible();
+
     await senderCtx.close();
     await receiverCtx.close();
   });

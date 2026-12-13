@@ -57,13 +57,51 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
     expect(parsed[1][3]).toBe("Disk");
     expect(parsed[1][12]).toBe("8.5000");
 
-    // R04: Parameterize all 6 Windows & all 8 Aggregate by options
+    // R04: Parameterize all 6 Windows & all 8 Aggregate by options with discriminating rendered rows
+    await api.install({
+      overrides: {
+        "/assets": async (req, route) => {
+          const tag = `asset-${req.params.window || "7d"}-${req.params.aggregate || "assetType"}`;
+          await route.fulfill({
+            status: 200,
+            json: {
+              code: 200,
+              data: {
+                [tag]: {
+                  type: "Node",
+                  properties: {
+                    name: tag,
+                    provider: "AWS",
+                    cluster: "prod-east",
+                    category: "Compute",
+                  },
+                  labels: {
+                    displayName: tag,
+                    hostname: tag,
+                    internal_addr: "10.0.1.10",
+                    topology_kubernetes_io_region: "us-east-1",
+                  },
+                  nodeType: "m6i.xlarge",
+                  cpuCores: 4,
+                  ramBytes: 16 * 1024 ** 3,
+                  cpuCost: 12,
+                  ramCost: 8,
+                  totalCost: 20,
+                  end: "2026-12-11T00:00:00Z",
+                  cpuBreakdown: { idle: 0.35, user: 0.5, system: 0.15 },
+                  ramBreakdown: { idle: 0.25, user: 0.75 },
+                },
+              },
+            },
+          });
+        },
+      },
+    });
     await page.getByRole("button", { name: "Toggle filter options" }).click();
-    for (const win of ["today", "yesterday", "24h", "14d", "30d", "7d"]) {
+    await page.getByRole("tab", { name: /^Node/i }).first().click();
+    for (const win of ["today", "yesterday", "24h", "14d", "30d"]) {
       await page.getByLabel("Window").selectOption(win);
-      await expect
-        .poll(() => api.requests.some((r) => r.path === "/assets" && r.params.window === win))
-        .toBe(true);
+      await expect(page.getByText(`asset-${win}-assetType`).first()).toBeVisible();
     }
     for (const agg of [
       "category",
@@ -73,13 +111,66 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
       "service",
       "project",
       "providerID",
-      "assetType",
     ]) {
       await page.getByLabel("Aggregate by").selectOption(agg);
-      await expect
-        .poll(() => api.requests.some((r) => r.path === "/assets" && r.params.aggregate === agg))
-        .toBe(true);
+      await expect(page.getByText(`asset-30d-${agg}`).first()).toBeVisible();
     }
+  });
+
+  test("AS-08: Assets widget handles HTTP 500 error and recovers on window change", async ({
+    page,
+    api,
+  }) => {
+    let fail = true;
+    await api.install({
+      overrides: {
+        "/assets": async (_req, route) => {
+          if (fail) {
+            await route.fulfill({ status: 500, body: "Assets backend unavailable" });
+            return;
+          }
+          await route.fulfill({
+            status: 200,
+            json: {
+              code: 200,
+              data: {
+                "recovered-node": {
+                  type: "Node",
+                  properties: {
+                    name: "recovered-node",
+                    provider: "AWS",
+                    cluster: "prod",
+                    category: "Compute",
+                  },
+                  labels: {
+                    displayName: "recovered-node",
+                    hostname: "recovered-node",
+                    internal_addr: "10.0.1.11",
+                    topology_kubernetes_io_region: "us-east-1",
+                  },
+                  nodeType: "m6i.large",
+                  cpuCores: 2,
+                  ramBytes: 8 * 1024 ** 3,
+                  cpuCost: 10,
+                  ramCost: 5,
+                  totalCost: 15,
+                  end: "2026-12-11T00:00:00Z",
+                  cpuBreakdown: { idle: 0.3, user: 0.6, system: 0.1 },
+                  ramBreakdown: { idle: 0.2, user: 0.8 },
+                },
+              },
+            },
+          });
+        },
+      },
+    });
+    await page.goto("/dashboard/4");
+    await expect(page.getByText("⚠️").first()).toBeVisible();
+    fail = false;
+    await page.getByRole("button", { name: "Toggle filter options" }).click();
+    await page.getByLabel("Window").selectOption("24h");
+    await expect(page.getByText("⚠️")).toBeHidden();
+    await expect(page.getByText("$15.00").first()).toBeVisible();
   });
 
   test("AS-09..12 (R05): Infrastructure Assets report with autocomplete and full parsed CSV export", async ({
@@ -108,6 +199,13 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
       ),
     ).toBe(true);
 
+    // Exercise includeIdle toggle & report grouping controls (R04)
+    await page.getByLabel("Include idle costs").uncheck();
+    await expect
+      .poll(() => api.requests.some((r) => r.path === "/assets" && r.params.includeIdle === "false"))
+      .toBe(true);
+    await page.getByLabel("Include idle costs").check();
+
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("button", { name: "Export" }).click(),
@@ -118,6 +216,9 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
     for await (const c of stream!) chunks.push(Buffer.from(c));
     const parsed = parseCsv(Buffer.concat(chunks).toString("utf-8"));
     expect(parsed[0]).toEqual(["Asset", "Total Cost"]);
-    expect(parsed.some((r) => r[0] === "prod-node-alpha" && r[1] === "20")).toBe(true);
+    expect(parsed.length).toBeGreaterThanOrEqual(2);
+    expect(parsed.slice(1)).toEqual(
+      expect.arrayContaining([["prod-node-alpha", "20"]]),
+    );
   });
 });

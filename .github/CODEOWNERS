@@ -1,0 +1,14 @@
+# Code owners for the CI configuration, the container images and the nginx configuration.
+#
+# Syntax: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Workflows, composite actions, Dependabot and templates
+/.github/**                         @opencost/opencost-maintainers
+
+# Container images
+/Dockerfile*                        @opencost/opencost-maintainers
+
+# nginx configuration, and the entrypoint that renders it at start
+/default.nginx.conf.template        @opencost/opencost-maintainers
+/nginx.conf                         @opencost/opencost-maintainers
+/docker-entrypoint.sh               @opencost/opencost-maintainers

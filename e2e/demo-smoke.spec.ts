@@ -64,12 +64,21 @@ test.describe("Read-only public demo smoke", () => {
     await page.goto("/dashboard/2");
     await expect(page.getByRole("heading", { name: "Allocations" })).toBeVisible();
     await expect
-      .poll(() => forView("allocations", "/model/allocation/compute").some((r) => r.status === 200))
-      .toBe(true);
-    const allocResp = forView("allocations", "/model/allocation/compute").find(
-      (r) => r.status === 200,
+      .poll(() => forView("allocations", "/model/allocation/compute").length)
+      .toBeGreaterThan(0);
+    const allocResps = forView("allocations", "/model/allocation/compute");
+    for (const r of allocResps) {
+      expect(r.status, `Unexpected Allocation status on ${r.url}`).toBe(200);
+      expect(Array.isArray(r.body?.data), `Expected array data on ${r.url}`).toBe(true);
+    }
+    const allocResp = allocResps[allocResps.length - 1];
+    const sets = (allocResp?.body?.data ?? []) as Array<Record<string, { totalCost?: number }>>;
+    const apiTotal = sets.reduce(
+      (acc, s) =>
+        acc +
+        Object.values(s ?? {}).reduce((inner, row) => inner + (Number(row?.totalCost) || 0), 0),
+      0,
     );
-    expect(Array.isArray(allocResp?.body?.data)).toBe(true);
 
     // Wait for terminal table state (Totals row or explicit empty state)
     const totalsRow = page.locator("tbody tr", { hasText: "Totals" }).first();
@@ -87,62 +96,99 @@ test.describe("Read-only public demo smoke", () => {
         if (Number.isFinite(val)) rowSum += val;
       }
       expect(Number.isFinite(uiTotal)).toBe(true);
-      // Compare against API-computed total from the same view's allocation response
-      const sets = (allocResp?.body?.data ?? []) as Array<Record<string, { totalCost?: number }>>;
-      const apiTotal = sets.reduce(
-        (acc, s) =>
-          acc +
-          Object.values(s ?? {}).reduce((inner, row) => inner + (Number(row?.totalCost) || 0), 0),
-        0,
-      );
       expect(Math.abs(uiTotal - apiTotal)).toBeLessThanOrEqual(0.1);
       if (rowCount < 25) {
         expect(Math.abs(uiTotal - rowSum)).toBeLessThanOrEqual(0.1);
       }
+    } else {
+      // Empty UI branch must match empty API data
+      expect(apiTotal).toBe(0);
+      expect(sets.every((s) => Object.keys(s ?? {}).length === 0)).toBe(true);
     }
 
-    // 3. Cloud Cost (/dashboard/3)
+    // 3. Cloud Cost (/dashboard/3) — validate ALL sibling responses + exact shape + terminal UI
     currentView = "cloud";
     await page.goto("/dashboard/3");
     await expect(page.getByRole("heading", { name: "Cloud Cost" })).toBeVisible();
     await expect
       .poll(() => forView("cloud", "/model/cloudCost").length)
       .toBeGreaterThan(0);
-    const cloudResp = forView("cloud", "/model/cloudCost")[0];
-    expect([200, 404, 501]).toContain(cloudResp.status);
-    if (cloudResp.status === 200) {
-      expect(cloudResp.body).toHaveProperty("data");
+    const cloudResps = forView("cloud", "/model/cloudCost");
+    for (const r of cloudResps) {
+      expect([200, 404, 501], `Unexpected Cloud Cost status on ${r.url}`).toContain(r.status);
+      if (r.status === 200) {
+        expect(r.body?.data && typeof r.body.data === "object").toBe(true);
+        if (!r.url.includes("/status")) {
+          const cloudData = r.body?.data as { sets?: unknown };
+          expect(Array.isArray(cloudData.sets), `Expected data.sets array on ${r.url}`).toBe(true);
+        }
+      }
+    }
+    const cloudDataResp = cloudResps.find((r) => !r.url.includes("/status")) ?? cloudResps[0];
+    if (cloudDataResp.status === 200) {
       await expect(
         page.locator("table").first().or(page.getByText(/No cloud cost data/i).first()),
       ).toBeVisible({ timeout: 15_000 });
+    } else {
+      await expect(
+        page.getByText(/No cloud cost data|not enabled|404|error/i).first(),
+      ).toBeVisible({ timeout: 15_000 });
     }
 
-    // 4. Infra Assets (/dashboard/4)
+    // 4. Infra Assets (/dashboard/4) — validate ALL responses + exact entry shape + terminal UI
     currentView = "assets";
     await page.goto("/dashboard/4");
     await expect(page.getByRole("heading", { name: "Infra Assets" })).toBeVisible();
     await expect
       .poll(() => forView("assets", "/model/assets").length)
       .toBeGreaterThan(0);
-    const assetsResp = forView("assets", "/model/assets")[0];
-    expect(assetsResp.status).toBe(200);
-    expect(assetsResp.body?.data && typeof assetsResp.body.data === "object").toBe(true);
+    const assetsResps = forView("assets", "/model/assets");
+    for (const r of assetsResps) {
+      expect(r.status, `Unexpected Assets status on ${r.url}`).toBe(200);
+      expect(r.body?.data && typeof r.body.data === "object").toBe(true);
+      const maps = Array.isArray(r.body?.data)
+        ? (r.body?.data as Array<Record<string, { totalCost?: unknown }>>)
+        : [r.body?.data as Record<string, { totalCost?: unknown }>];
+      for (const m of maps) {
+        for (const entry of Object.values(m ?? {})) {
+          expect(typeof entry?.totalCost).toBe("number");
+        }
+      }
+    }
+    await expect(
+      page.locator("tbody tr").first().or(page.getByText(/No asset data|No data/i).first()),
+    ).toBeVisible({ timeout: 15_000 });
 
-    // 5. AI Inference Costs (/dashboard/5)
+    // 5. AI Inference Costs (/dashboard/5) — validate ALL sibling endpoints + exact shape + terminal UI
     currentView = "inference";
     await page.goto("/dashboard/5");
     await expect(page.getByRole("heading", { name: "AI Inference Costs" })).toBeVisible();
     await expect
       .poll(() => forView("inference", "/model/inferenceCost/").length)
       .toBeGreaterThan(0);
-    const infResp = forView("inference", "/model/inferenceCost/")[0];
-    expect([200, 501]).toContain(infResp.status);
-    if (infResp.status === 501) {
+    const infResps = forView("inference", "/model/inferenceCost/");
+    for (const r of infResps) {
+      expect([200, 501], `Unexpected Inference status on ${r.url}`).toContain(r.status);
+    }
+    if (infResps.some((r) => r.status === 501)) {
       await expect(
         page.getByText("Inference cost tracking is not enabled on this OpenCost instance.").first(),
       ).toBeVisible();
     } else {
-      expect(infResp.body?.data && typeof infResp.body.data === "object").toBe(true);
+      for (const r of infResps) {
+        if (r.url.includes("/inferenceCost/total")) {
+          const data = r.body?.data as { inferenceCosts?: unknown } | undefined;
+          expect(data && typeof data.inferenceCosts === "object").toBe(true);
+        } else if (r.url.includes("/inferenceCost/timeseries")) {
+          expect(Array.isArray(r.body?.data)).toBe(true);
+        }
+      }
+      await expect(
+        page
+          .locator(".cds--cc--chart-wrapper, table")
+          .first()
+          .or(page.getByText(/No inference|No data/i).first()),
+      ).toBeVisible({ timeout: 15_000 });
     }
 
     // 6. Both seeded reports + transient External Cost sampling (no Save)
@@ -150,29 +196,65 @@ test.describe("Read-only public demo smoke", () => {
     await page.goto("/reports");
     await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible();
 
-    currentView = "report-1";
-    await page.getByRole("link", { name: "Namespace Cost Trend" }).first().click();
-    await expect
-      .poll(() => forView("report-1", "/model/allocation/compute").some((r) => r.status === 200))
-      .toBe(true);
+    const verifySeededAllocationReport = async (viewName: string, reportName: string) => {
+      currentView = viewName;
+      await page.getByRole("link", { name: reportName }).first().click();
+      await expect
+        .poll(() => forView(viewName, "/model/allocation/compute").length)
+        .toBeGreaterThan(0);
+      const reportResps = forView(viewName, "/model/allocation/compute");
+      for (const r of reportResps) {
+        expect(r.status, `Unexpected status in ${reportName}`).toBe(200);
+        expect(Array.isArray(r.body?.data)).toBe(true);
+      }
+      const totalBadge = page.getByText(/Total:\s*\$[\d,]+(?:\.\d+)?/i).first();
+      const emptyState = page.getByText(/No data|No allocation data/i).first();
+      await expect(totalBadge.or(emptyState)).toBeVisible({ timeout: 15_000 });
+      const latest = reportResps[reportResps.length - 1];
+      const rSets = (latest?.body?.data ?? []) as Array<Record<string, { totalCost?: number }>>;
+      const rApiTotal = rSets.reduce(
+        (acc, s) =>
+          acc +
+          Object.values(s ?? {}).reduce((inner, row) => inner + (Number(row?.totalCost) || 0), 0),
+        0,
+      );
+      if (await totalBadge.isVisible()) {
+        const uiTotal = parseCurrency(await totalBadge.innerText());
+        expect(Number.isFinite(uiTotal)).toBe(true);
+        expect(Math.abs(uiTotal - rApiTotal)).toBeLessThanOrEqual(0.1);
+      } else {
+        expect(rApiTotal).toBe(0);
+      }
+    };
+
+    await verifySeededAllocationReport("report-1", "Namespace Cost Trend");
 
     currentView = "external-sample";
     await page.locator("aside select").first().selectOption("externalCost");
     await expect
       .poll(() => forView("external-sample", "/model/customCost/").length)
       .toBeGreaterThan(0);
-    const extResp = forView("external-sample", "/model/customCost/")[0];
-    expect([200, 404]).toContain(extResp.status);
-    if (extResp.status === 404) {
+    const extResps = forView("external-sample", "/model/customCost/");
+    for (const r of extResps) {
+      expect([200, 404], `Unexpected External Cost status on ${r.url}`).toContain(r.status);
+    }
+    if (extResps.some((r) => r.status === 404)) {
       await expect(page.getByText(/404|not found/i).first()).toBeVisible();
+    } else {
+      const totalExt = extResps.find((r) => r.url.includes("/customCost/total"));
+      if (totalExt) {
+        expect(typeof (totalExt.body?.data as { totalCost?: unknown })?.totalCost).toBe("number");
+      }
+      await expect(
+        page
+          .getByText(/Total:\s*\$[\d,]+(?:\.\d+)?/i)
+          .first()
+          .or(page.getByText(/No data/i).first()),
+      ).toBeVisible({ timeout: 15_000 });
     }
 
-    currentView = "report-2";
     await page.goto("/reports");
-    await page.getByRole("link", { name: "Cluster Cost Breakdown" }).first().click();
-    await expect
-      .poll(() => forView("report-2", "/model/allocation/compute").some((r) => r.status === 200))
-      .toBe(true);
+    await verifySeededAllocationReport("report-2", "Cluster Cost Breakdown");
 
     // 7. Settings & 404
     currentView = "settings";

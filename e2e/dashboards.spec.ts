@@ -39,38 +39,52 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
     await expect(table.getByRole("link", { name: "Home" })).toBeVisible();
     await expect(page).not.toHaveURL(/q=/);
 
-    // R02: Seed a distinct-owner/starred dashboard so Tag + Scope + Owner each independently discriminate rows
+    // R02: Seed 4 single-difference conflicting dashboards so removing ANY single filter predicate fails
     await page.evaluate(() => {
       const existing = JSON.parse(window.localStorage.getItem("opencost-dashboards-v2") || "[]");
-      if (!existing.some((d: { id: string }) => d.id === "alice-cloud")) {
-        existing.push({
-          id: "alice-cloud",
-          name: "Alice Starred Cloud",
-          description: "Distinct owner and scope",
-          widgets: [],
-          tags: ["cloud"],
-          starred: true,
-          createdAt: "2026-12-01T00:00:00Z",
-          updatedAt: "2026-12-01T00:00:00Z",
-          owner: "Alice",
-        });
-        window.localStorage.setItem("opencost-dashboards-v2", JSON.stringify(existing));
+      const extras = [
+        { id: "alice-cloud-starred", name: "Alice Starred Cloud", tags: ["cloud"], starred: true, owner: "Alice" },
+        { id: "bob-cloud-starred", name: "Bob Starred Cloud", tags: ["cloud"], starred: true, owner: "Bob" },
+        { id: "alice-cloud-public", name: "Alice Public Cloud", tags: ["cloud"], starred: false, owner: "Alice" },
+        { id: "alice-alloc-starred", name: "Alice Starred Alloc", tags: ["allocation"], starred: true, owner: "Alice" },
+      ];
+      for (const ex of extras) {
+        if (!existing.some((d: { id: string }) => d.id === ex.id)) {
+          existing.push({
+            ...ex,
+            description: "Filter intersection fixture",
+            widgets: [],
+            createdAt: "2026-12-01T00:00:00Z",
+            updatedAt: "2026-12-01T00:00:00Z",
+          });
+        }
       }
+      window.localStorage.setItem("opencost-dashboards-v2", JSON.stringify(existing));
     });
     await page.reload();
 
-    // Test Tag + Scope + Owner URL filter intersection & reload persistence
+    // Assert intermediate AND combined memberships at every step
     const selects = page.locator("select");
     await selects.nth(0).selectOption("cloud");
+    await expect(table.getByRole("link", { name: "Alice Starred Cloud" })).toBeVisible();
+    await expect(table.getByRole("link", { name: "Bob Starred Cloud" })).toBeVisible();
+    await expect(table.getByRole("link", { name: "Alice Public Cloud" })).toBeVisible();
+    await expect(table.getByRole("link", { name: "Alice Starred Alloc" })).toBeHidden();
+
     await selects.nth(1).selectOption("opencost");
+    await expect(table.getByRole("link", { name: "Alice Starred Cloud" })).toBeVisible();
+    await expect(table.getByRole("link", { name: "Bob Starred Cloud" })).toBeVisible();
+    await expect(table.getByRole("link", { name: "Alice Public Cloud" })).toBeHidden();
+
     await selects.nth(2).selectOption("Alice");
     await expect(page).toHaveURL(/tag=cloud/);
     await expect(page).toHaveURL(/scope=opencost/);
     await expect(page).toHaveURL(/owner=Alice/);
     await page.reload();
     await expect(table.getByRole("link", { name: "Alice Starred Cloud" })).toBeVisible();
-    await expect(table.getByRole("link", { name: "Cloud Cost" })).toBeHidden();
-    await expect(table.getByRole("link", { name: "Home" })).toBeHidden();
+    await expect(table.getByRole("link", { name: "Bob Starred Cloud" })).toBeHidden();
+    await expect(table.getByRole("link", { name: "Alice Public Cloud" })).toBeHidden();
+    await expect(table.getByRole("link", { name: "Alice Starred Alloc" })).toBeHidden();
   });
 
   test("DB-04..09, DB-11, DB-12: create, edit metadata (cancel vs save), layout cancel/save/resize, duplicate, Home lock, and delete", async ({
@@ -260,10 +274,21 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
       ["assets-visualization", "2"],
     ]);
 
-    // R03: Successful catalog list-view Share button also copies valid /dashboards?share= URL
+    // R03: Sentinel-reset clipboard before clicking catalog list-view Share so a no-op handler fails
     await senderPage.goto(`${baseURL}/dashboards`);
+    await senderPage.evaluate(async () => {
+      try {
+        await navigator.clipboard.writeText("__SENTINEL__");
+      } catch {
+        // Fallback shim captures below
+      }
+      (window as unknown as { __capturedClipboard?: string }).__capturedClipboard = "__SENTINEL__";
+    });
     const listShareRow = senderPage.locator("tr", { hasText: "Shared 日本語 Board" });
     await listShareRow.getByRole("button", { name: "Share dashboard" }).click();
+    await expect
+      .poll(() => readCapturedClipboard(senderPage, browserName))
+      .not.toBe("__SENTINEL__");
     const listCopiedUrl = await readCapturedClipboard(senderPage, browserName);
     expect(listCopiedUrl).toContain("/dashboards?share=");
 

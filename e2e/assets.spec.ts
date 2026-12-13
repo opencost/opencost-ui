@@ -216,17 +216,21 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
     for await (const c of stream!) chunks.push(Buffer.from(c));
     const parsed = parseCsv(Buffer.concat(chunks).toString("utf-8"));
     expect(parsed[0]).toEqual(["Asset", "Total Cost"]);
-    const dataRows = parsed.slice(1);
-    expect(dataRows.length).toBeGreaterThanOrEqual(4);
-    expect(dataRows[0]).toEqual(["prod-node-alpha", "20"]);
-    // Verify every exported row has exactly 2 columns: non-empty asset label and finite numeric cost
-    const sum = dataRows.reduce((acc, r) => {
-      expect(r).toHaveLength(2);
-      expect(r[0].length).toBeGreaterThan(0);
-      const n = Number(r[1]);
-      expect(Number.isFinite(n)).toBe(true);
-      return acc + n;
-    }, 0);
-    expect(sum).toBeGreaterThan(20);
+    // R05: Assert exact complete 13-row ordered CSV matching buildAssetsFixture()
+    expect(parsed.slice(1)).toEqual([
+      ["prod-node-alpha", "20"],
+      ["worker-beta", "12"],
+      ["pvc-orders", "8.5"],
+      ["ingress-main", "5.5"],
+      ["control-plane", "0"],
+      ["pvc-vol-1", "1.5"],
+      ["pvc-vol-2", "2"],
+      ["pvc-vol-3", "2.5"],
+      ["pvc-vol-4", "3"],
+      ["pvc-vol-5", "3.5"],
+      ["pvc-vol-6", "4"],
+      ["pvc-vol-7", "4.5"],
+      ["pvc-vol-8", "5"],
+    ]);
   });
 });

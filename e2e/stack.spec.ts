@@ -7,6 +7,15 @@ import { test, expect } from "@playwright/test";
 // (or matching window for Inference), with strict mode-specific off/on expectations.
 const API_URL = process.env.OPENCOST_API_URL?.replace(/\/+$/, "");
 const STACK_MODE = process.env.OPENCOST_STACK_MODE || "integration-off";
+const CLOUD_ENABLED =
+  process.env.OPENCOST_CLOUD_ENABLED === "true" ||
+  (process.env.OPENCOST_CLOUD_ENABLED === undefined && STACK_MODE === "integration-on");
+const EXTERNAL_ENABLED =
+  process.env.OPENCOST_EXTERNAL_ENABLED === "true" ||
+  (process.env.OPENCOST_EXTERNAL_ENABLED === undefined && STACK_MODE === "integration-on");
+const INFERENCE_ENABLED =
+  process.env.OPENCOST_INFERENCE_ENABLED === "true" ||
+  (process.env.OPENCOST_INFERENCE_ENABLED === undefined && STACK_MODE === "integration-on");
 
 function getYesterdayCompletedUtcWindow(): string {
   const now = new Date();
@@ -126,7 +135,19 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
     await modal.locator("select").first().selectOption("cloudCost");
     await modal.getByRole("button", { name: "Create Report" }).click();
 
-    if (STACK_MODE === "integration-off") {
+    if (!CLOUD_ENABLED) {
+      expect([200, 404, 501]).toContain(cloudResp.status());
+      if (cloudResp.status() === 200) {
+        const cloudJson = await cloudResp.json();
+        const sets = (cloudJson?.data?.sets ?? []) as Array<{
+          cloudCosts?: Record<string, unknown>;
+        }>;
+        const entryCount = sets.reduce(
+          (acc, s) => acc + Object.keys(s?.cloudCosts ?? {}).length,
+          0,
+        );
+        expect(entryCount, "Disabled Cloud Cost must return zero cloudCosts entries").toBe(0);
+      }
       await expect(page.getByText(/No data|404|not found|Total:\s*\$0\.00/i).first()).toBeVisible({
         timeout: 15_000,
       });
@@ -161,7 +182,7 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
     await modal.locator("select").first().selectOption("externalCost");
     await modal.getByRole("button", { name: "Create Report" }).click();
 
-    if (STACK_MODE === "integration-off") {
+    if (!EXTERNAL_ENABLED) {
       expect(extResp.status()).toBe(404);
       await expect(page.getByText(/404|not found/i).first()).toBeVisible();
     } else {
@@ -181,7 +202,7 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
     );
     await page.goto("/dashboard/5");
     await expect(page.getByRole("heading", { name: "AI Inference Costs" })).toBeVisible();
-    if (STACK_MODE === "integration-off") {
+    if (!INFERENCE_ENABLED) {
       expect(infResp.status()).toBe(501);
       await expect(
         page.getByText("Inference cost tracking is not enabled on this OpenCost instance.").first(),
@@ -193,11 +214,24 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
         (infJson?.data?.inferenceCosts ?? {}) as Record<string, { totalCost?: number }>,
       );
       expect(entries.length, "integration-on Inference must return populated models").toBeGreaterThan(0);
+      const apiInfTotal = entries.reduce((acc, [, v]) => acc + (Number(v?.totalCost) || 0), 0);
+      expect(apiInfTotal, "integration-on Inference must have non-zero total cost").toBeGreaterThan(0);
+
       await page.getByRole("button", { name: "Toggle filter options" }).first().click();
       await page.locator("#inference-trend-window").selectOption("yesterday");
       for (const [model] of entries.slice(0, 3)) {
         await expect(page.getByText(model).first()).toBeVisible();
       }
+      // Reconcile rendered Inference UI currency total against independent API sum
+      const totalEl = page.getByText(/\$[\d,]+\.\d{2}/).first();
+      await expect(totalEl).toBeVisible({ timeout: 15_000 });
+      const pageCurrencyMatches = (await page.locator("main").innerText()).match(/\$[\d,]+\.\d{2}/g) ?? [];
+      const parsedAmounts = pageCurrencyMatches.map((m) => Number(m.replace(/[$,]/g, "")));
+      const hasMatchingTotal = parsedAmounts.some((amt) => Math.abs(amt - apiInfTotal) <= 0.05);
+      expect(
+        hasMatchingTotal,
+        `Expected UI to render Inference total ~$${apiInfTotal.toFixed(2)}, saw [${pageCurrencyMatches.join(", ")}]`,
+      ).toBe(true);
     }
   });
 });

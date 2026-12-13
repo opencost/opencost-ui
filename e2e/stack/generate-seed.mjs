@@ -35,6 +35,10 @@ const lines = [
   "# TYPE kube_pod_owner gauge",
   "# TYPE pod_pvc_allocation gauge",
   "# TYPE pv_hourly_cost gauge",
+  "# TYPE node_gpu_hourly_cost gauge",
+  "# TYPE node_gpu_count gauge",
+  "# TYPE vllm:prompt_tokens_total counter",
+  "# TYPE vllm:generation_tokens_total counter",
 ];
 
 for (let i = 0; i < samples; i++) {
@@ -43,8 +47,11 @@ for (let i = 0; i < samples; i++) {
     `node_total_hourly_cost{node="node-1",instance="node-1",provider_id="aws:///us-east-1a/i-seed01"} 0.50 ${ts}`,
     `node_cpu_hourly_cost{node="node-1",instance="node-1"} 0.08 ${ts}`,
     `node_ram_hourly_cost{node="node-1",instance="node-1"} 0.02 ${ts}`,
+    `node_gpu_hourly_cost{node="node-1",instance="node-1"} 1.20 ${ts}`,
+    `node_gpu_count{node="node-1",instance="node-1"} 1 ${ts}`,
     `kube_node_status_capacity{node="node-1",resource="cpu",unit="core"} 4 ${ts}`,
     `kube_node_status_capacity{node="node-1",resource="memory",unit="byte"} 17179869184 ${ts}`,
+    `kube_node_status_capacity{node="node-1",resource="nvidia_com_gpu",unit="integer"} 1 ${ts}`,
     `kube_node_labels{node="node-1",label_topology_kubernetes_io_region="us-east-1"} 1 ${ts}`,
     `kube_pod_container_resource_requests{namespace="payments",pod="checkout-0",container="api",node="node-1",resource="cpu",unit="core"} 1 ${ts}`,
     `kube_pod_container_resource_requests{namespace="payments",pod="checkout-0",container="api",node="node-1",resource="memory",unit="byte"} 2147483648 ${ts}`,
@@ -58,6 +65,12 @@ for (let i = 0; i < samples; i++) {
     `container_memory_working_set_bytes{namespace="analytics",pod="worker-0",container="batch",node="node-1"} 536870912 ${ts}`,
     `kube_pod_status_phase{namespace="analytics",pod="worker-0",phase="Running"} 1 ${ts}`,
     `kube_pod_owner{namespace="analytics",pod="worker-0",owner_kind="Deployment",owner_name="worker"} 1 ${ts}`,
+    `kube_pod_container_resource_requests{namespace="ai-serving",pod="vllm-0",container="vllm",node="node-1",resource="nvidia_com_gpu",unit="integer"} 1 ${ts}`,
+    `kube_pod_container_resource_requests{namespace="ai-serving",pod="vllm-0",container="vllm",node="node-1",resource="cpu",unit="core"} 1 ${ts}`,
+    `kube_pod_status_phase{namespace="ai-serving",pod="vllm-0",phase="Running"} 1 ${ts}`,
+    `kube_pod_owner{namespace="ai-serving",pod="vllm-0",owner_kind="Deployment",owner_name="vllm"} 1 ${ts}`,
+    `vllm:prompt_tokens_total{namespace="ai-serving",pod="vllm-0",model_name="seed-llama"} ${i * 1000} ${ts}`,
+    `vllm:generation_tokens_total{namespace="ai-serving",pod="vllm-0",model_name="seed-llama"} ${i * 500} ${ts}`,
     `pod_pvc_allocation{namespace="payments",pod="checkout-0",persistentvolume="pv-seed-1",persistentvolumeclaim="pvc-seed-1"} 10737418240 ${ts}`,
     `pv_hourly_cost{volumename="pv-seed-1"} 0.01 ${ts}`,
   );

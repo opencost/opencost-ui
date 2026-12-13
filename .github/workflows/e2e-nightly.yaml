@@ -53,8 +53,16 @@ jobs:
 
   stack-reconciliation:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack_mode: [integration-off, integration-on]
+    if: >-
+      github.event_name != 'workflow_dispatch' ||
+      github.event.inputs.stack_mode == '' ||
+      github.event.inputs.stack_mode == matrix.stack_mode
     env:
-      STACK_MODE: ${{ github.event.inputs.stack_mode || 'integration-off' }}
+      STACK_MODE: ${{ matrix.stack_mode }}
     steps:
       - uses: actions/checkout@v7
 
@@ -89,7 +97,8 @@ jobs:
 
           docker network create opencost-e2e-net
 
-          # Seed completed-UTC-day TSDB blocks using pinned Prometheus promtool
+          # Seed completed-UTC-day TSDB blocks (Kubernetes Allocation, Assets, and
+          # vLLM Inference GPU/token metrics) using pinned Prometheus promtool
           # with explicit unprivileged runner UID/GID so mounted TSDB stays writable (R21).
           docker run --rm --user "$(id -u):$(id -g)" --entrypoint /bin/promtool \
             -v "${SEED_DIR}:/seed:ro" \
@@ -120,6 +129,15 @@ jobs:
             exit 1
           fi
 
+          # Pinned opencost:1.121.5 capability boundary (R08):
+          # - Allocation, Infra Assets, and AI Inference Costs (vLLM Prometheus metrics)
+          #   are fully self-contained and seeded via disposable Prometheus TSDB.
+          # - Cloud Cost requires external cloud billing export buckets (AWS CUR / GCP BQ /
+          #   Azure Storage) and Custom/External Cost requires external gRPC plugin binaries,
+          #   neither of which can be provisioned without external cloud credentials/plugins
+          #   in secret-free CI. Therefore integration-on enables INFERENCE_COST_ENABLED=true
+          #   against the seeded vLLM GPU/token TSDB while keeping unprovisioned external
+          #   cloud/plugin sources explicitly disabled unless external fixture mounts are supplied.
           EXTRA_ENV=(
             -e CLOUD_COST_ENABLED=false
             -e CUSTOM_COST_ENABLED=false
@@ -127,8 +145,8 @@ jobs:
           )
           if [ "${STACK_MODE}" = "integration-on" ]; then
             EXTRA_ENV=(
-              -e CLOUD_COST_ENABLED=true
-              -e CUSTOM_COST_ENABLED=true
+              -e CLOUD_COST_ENABLED=false
+              -e CUSTOM_COST_ENABLED=false
               -e INFERENCE_COST_ENABLED=true
             )
           fi
@@ -158,7 +176,10 @@ jobs:
       - name: Run pinned OpenCost stack tests
         env:
           OPENCOST_API_URL: http://127.0.0.1:9003
-          OPENCOST_STACK_MODE: ${{ github.event.inputs.stack_mode || 'integration-off' }}
+          OPENCOST_STACK_MODE: ${{ matrix.stack_mode }}
+          OPENCOST_INFERENCE_ENABLED: ${{ matrix.stack_mode == 'integration-on' && 'true' || 'false' }}
+          OPENCOST_CLOUD_ENABLED: "false"
+          OPENCOST_EXTERNAL_ENABLED: "false"
         run: npm run test:e2e:stack
 
       - name: Tear down disposable stack containers
@@ -171,7 +192,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-stack-diagnostics-${{ github.event.inputs.stack_mode || 'integration-off' }}
+          name: playwright-stack-diagnostics-${{ matrix.stack_mode }}
           path: |
             playwright-report/
             test-results/

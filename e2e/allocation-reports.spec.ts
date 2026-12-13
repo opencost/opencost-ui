@@ -4,6 +4,8 @@ import { parseCsv } from "./helpers/csv";
 // Intent: AL-01..10 Allocation reports: $24/$22/$23/$21 worked arithmetic,
 // all 8 measures, all 7 granularities, ordered multi-groupings, autocomplete, error recovery, and CSV.
 test.describe("Allocation reports (AL-01..10)", () => {
+  // R04: Freeze browser clock so Last 14 / Last 30 preset UTC wire endpoints are exact
+  test.use({ fixedNow: "2026-03-09T04:30:00Z" });
   test("AL-01, AL-03, AL-05, AL-10: $24/$22/$23/$21 CPU+RAM reconciliation and CSV export", async ({
     page,
     api,
@@ -120,32 +122,37 @@ test.describe("Allocation reports (AL-01..10)", () => {
       page.getByRole("cell", { name: "namespace,cluster-day-totalCost" }),
     ).toBeVisible();
 
-    // R04: Last 14 days & Last 30 days presets emit exact decoded day-span wire windows
-    for (const [preset, expectedDays] of [
-      ["last14", 14],
-      ["last30", 30],
+    // R04: Last 14 days & Last 30 days presets emit EXACT fixed-clock UTC wire endpoints (inclusive of today 2026-03-09)
+    for (const [preset, expectedWindow] of [
+      ["last14", "2026-02-24T00:00:00Z,2026-03-09T23:59:59Z"],
+      ["last30", "2026-02-08T00:00:00Z,2026-03-09T23:59:59Z"],
     ] as const) {
       api.clear();
       await page.locator("#report-window-preset").selectOption(preset);
       await expect
         .poll(() =>
-          api.requests.some((r) => {
-            if (r.path !== "/allocation/compute" || !r.params.window?.includes(",")) return false;
-            const [s, e] = r.params.window.split(",");
-            const days = Math.round((Date.parse(e) - Date.parse(s) + 1000) / 86_400_000);
-            return days === expectedDays;
-          }),
+          api.requests.some(
+            (r) => r.path === "/allocation/compute" && r.params.window === expectedWindow,
+          ),
         )
         .toBe(true);
     }
     await page.locator("#report-window-preset").selectOption("yesterday");
 
-    // R04: All 6 chart types switch rendered visualization (table vs chart SVG)
+    // R04: All 6 chart types switch to their distinct owning visualizer and unmount prior renderers
     await page.locator("#report-chart-type").selectOption("table");
     await expect(page.locator("table").first()).toBeVisible();
-    for (const chartType of ["stackedArea", "line", "stackedBar", "pie", "bar"] as const) {
+    await expect(page.locator(".recharts-surface")).toHaveCount(0);
+    for (const [chartType, presentSel, absentSel] of [
+      ["stackedArea", ".recharts-area", ".recharts-pie"],
+      ["line", ".recharts-line", ".recharts-area"],
+      ["stackedBar", ".recharts-bar", ".recharts-line"],
+      ["pie", ".recharts-pie", ".recharts-bar"],
+      ["bar", ".recharts-bar", ".recharts-pie"],
+    ] as const) {
       await page.locator("#report-chart-type").selectOption(chartType);
-      await expect(page.locator(".cds--cc--chart-wrapper, svg").first()).toBeVisible();
+      await expect(page.locator(presentSel).first()).toBeAttached();
+      await expect(page.locator(absentSel)).toHaveCount(0);
     }
     expect(api.unhandled).toEqual([]);
   });

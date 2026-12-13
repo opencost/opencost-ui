@@ -192,31 +192,37 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
     }
     expect(visitedTags.size).toBeGreaterThanOrEqual(4);
 
-    // Open Create Dashboard modal via keyboard Enter and assert forward Tab AND backward Shift+Tab stay inside the dialog
+    // Open Create Dashboard modal via keyboard Enter and assert first/last boundary Tab & Shift+Tab wrap inside dialog
     const createBtn = page.getByRole("button", { name: /Create Dashboard/i });
     await createBtn.focus();
     await page.keyboard.press("Enter");
     const modal = page.locator(".cds--modal.is-visible");
     await expect(modal).toBeVisible();
-    await modal.getByLabel("Dashboard Name").focus();
-    for (let i = 0; i < 3; i++) {
-      await page.keyboard.press("Tab");
-      const insideModal = await page.evaluate(() => {
-        const el = document.activeElement;
-        return Boolean(el && el.closest(".cds--modal.is-visible, [role='dialog']"));
-      });
-      expect(insideModal).toBe(true);
-    }
-    for (let i = 0; i < 2; i++) {
-      await page.keyboard.press("Shift+Tab");
-      const insideAfterShiftTab = await page.evaluate(() => {
-        const el = document.activeElement;
-        return Boolean(el && el.closest(".cds--modal.is-visible, [role='dialog']"));
-      });
-      expect(insideAfterShiftTab).toBe(true);
-    }
+    const cancelBtn = modal.getByRole("button", { name: "Cancel" });
+    await cancelBtn.focus();
+    await page.keyboard.press("Tab");
+    const wrappedForward = await page.evaluate(() => {
+      const el = document.activeElement;
+      return Boolean(el && el.closest(".cds--modal.is-visible, [role='dialog']"));
+    });
+    expect(wrappedForward).toBe(true);
+
+    const closeBtn = modal.getByRole("button", { name: "Close" });
+    await closeBtn.focus();
+    await page.keyboard.press("Shift+Tab");
+    const wrappedBackward = await page.evaluate(() => {
+      const el = document.activeElement;
+      return Boolean(el && el.closest(".cds--modal.is-visible, [role='dialog']"));
+    });
+    expect(wrappedBackward).toBe(true);
+
     await page.keyboard.press("Escape");
     await expect(modal).toBeHidden();
+    // Verify modal focus leaves the closed dialog
+    const activeStillInModal = await page.evaluate(() =>
+      Boolean(document.activeElement?.closest(".cds--modal.is-visible")),
+    );
+    expect(activeStillInModal).toBe(false);
 
     // Collapsed sidebar toggle via keyboard hides nav group labels
     const collapseBtn = page.getByRole("button", { name: /Collapse sidebar/i });

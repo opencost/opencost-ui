@@ -8,8 +8,8 @@
   "opencostApiPin": "ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e",
   "totalCases": 128,
   "statusSummary": {
-    "passing": 115,
-    "partial": 8,
+    "passing": 111,
+    "partial": 12,
     "unimplemented-product-gap": 2,
     "expected-failure": 2,
     "blocked-runner": 1
@@ -92,12 +92,12 @@
     {
       "id": "SH-09",
       "spec": "e2e/accessibility.spec.ts",
-      "testTitle": "axe wcag2a/wcag2aa scan with element-scoped baseline on Home/Dashboards/Reports/Settings + keyboard traversal",
+      "testTitle": "keyboard traversal enforces modal focus containment, Escape dismissal, command-palette picker, and filter operability",
       "project": "accessibility",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "shell-e2e",
       "status": "partial",
-      "note": "Zero global axe rules disabled; serious/critical violations fail except element-scoped baseline exceptions reproduced on main (6f832194): Carbon toolbar nested-interactive, /dashboards & /reports catalog filter select-name, and nav/badge color-contrast. Keyboard Tab/Enter/Escape traversal passes."
+      "note": "Zero global axe rules disabled; per-route serious/critical violations fail except element-scoped baseline exceptions reproduced on main (6f832194). Keyboard first/last modal focus wrap, Escape dismissal, command-palette picker, and filter operability pass."
     },
     {
       "id": "DB-01",
@@ -373,13 +373,13 @@
     {
       "id": "AW-12",
       "spec": "e2e/allocation-widgets.spec.ts",
-      "testTitle": "AW-12 (R10 regression): late cancelled response must not clear newer table results",
+      "testTitle": "AW-12 (known product regression): late cancelled response must not clear newer table results",
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "allocation-widgets-e2e",
       "status": "expected-failure",
-      "expectedFailureTest": "e2e/allocation-widgets.spec.ts :: AW-12 (R10 regression): late cancelled response must not clear newer table results",
-      "note": "Synchronized slow/fast response test reproduced via test.fail() after setup completes: late aborted allocation response clears newer CostAllocationTable rows on main (6f832194)."
+      "expectedFailureTest": "e2e/allocation-widgets.spec.ts :: AW-12 (known product regression): late cancelled response must not clear newer table results",
+      "note": "Deterministic XHR loadend microtask synchronization completes setup and fresh-result checks before arming test.fail(): late cancelled allocation response clears newer CostAllocationTable rows on main (6f832194)."
     },
     {
       "id": "CH-01",
@@ -415,7 +415,12 @@
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "charts-e2e",
-      "status": "passing"
+      "status": "partial",
+      "unresolvedSubcases": [
+        "Long-label and narrow-viewport tooltip wrapping across sibling chart renderers",
+        "Scheduled light/dark visual regression captures"
+      ],
+      "note": "Allocation Carbon chart tooltip series label and formatted currency value assertions pass; long-label/narrow sibling renderer and scheduled light/dark captures tracked as partial."
     },
     {
       "id": "RP-01",
@@ -584,7 +589,7 @@
     {
       "id": "RP-19",
       "spec": "app/components/report-context.test.tsx",
-      "testTitle": "seeds defaults, creates/updates/deletes reports, toggles favorite, and recovers from corrupt storage",
+      "testTitle": "normalizes stored reports without favorite and recovers from corrupt storage",
       "project": "vitest",
       "fixtureProvenance": "app/components/report-context.test.tsx",
       "owner": "reports-e2e",
@@ -629,7 +634,11 @@
       "project": "ui-contract, ui-contract-chicago",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "allocation-reports-e2e",
-      "status": "passing"
+      "status": "partial",
+      "unresolvedSubcases": [
+        "Custom label/annotation key grouping combinations beyond ordered namespace,cluster"
+      ],
+      "note": "Ordered multi-grouping (namespace,cluster), all Measure/Granularity enums, fixed-clock Last 14/30 UTC windows, and all 6 chart visualizers are verified; custom label/annotation key grouping matrix tracked as partial."
     },
     {
       "id": "AL-05",
@@ -849,7 +858,7 @@
     {
       "id": "CL-04",
       "spec": "app/lib/legacy-util.test.ts",
-      "testTitle": "REGRESSION (CL-04 / PR #315): formatSampleItemsForGraph should respect selected costMetric instead of hardcoding netCost",
+      "testTitle": "CL-04 regression (PR #315): graphData uses the selected ListCost metric rather than netCost",
       "project": "vitest, ui-contract",
       "fixtureProvenance": "app/lib/legacy-util.test.ts & app/services/cloud-cost.test.ts",
       "owner": "cloud-cost-e2e",
@@ -910,7 +919,11 @@
       "project": "ui-contract, ui-contract-chicago",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "cloud-cost-e2e",
-      "status": "passing"
+      "status": "partial",
+      "unresolvedSubcases": [
+        "Standalone Cloud Cost summary-card failure and recovery states"
+      ],
+      "note": "Cloud Cost dashboard metrics/breakdowns and report creation/autocomplete/CSV export are passing; standalone summary-card error/recovery states tracked as partial."
     },
     {
       "id": "CL-11",
@@ -919,7 +932,11 @@
       "project": "ui-contract, ui-contract-chicago",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "cloud-cost-e2e",
-      "status": "passing"
+      "status": "partial",
+      "unresolvedSubcases": [
+        "Standalone Cloud Cost widget window/control permutations outside combined dashboard"
+      ],
+      "note": "Combined Cloud Cost dashboard and Cloud Cost report are passing; standalone Cloud Cost widget control permutations tracked as partial."
     },
     {
       "id": "CL-12",
@@ -1198,12 +1215,16 @@
     {
       "id": "E2E-06",
       "spec": "e2e/stack.spec.ts",
-      "testTitle": "E2E-06: Allocation, Infra Assets, Cloud, External, and Inference completed-UTC-day reconciliation against seeded pinned OpenCost API",
+      "testTitle": "E2E-06: Allocation report Total header reconciles with independent API read over completed UTC day",
+      "additionalTestTitles": [
+        "E2E-06: Infra Assets report Total header reconciles with independent /assets object envelope",
+        "E2E-06: Cloud, External, and Inference reconcile completed-UTC-day API totals or strict disabled states"
+      ],
       "project": "stack",
       "fixtureProvenance": "e2e/stack/generate-seed.mjs + prom/prometheus:v2.55.1 + pinned opencost:1.121.5",
       "owner": "stack-e2e",
       "status": "blocked-runner",
-      "note": "Implemented with seeded Prometheus TSDB + integration-on/off matrix in .github/workflows/e2e-nightly.yaml; local workstation Docker socket is permission-denied, executes in CI."
+      "note": "Scheduled integration-off and integration-on matrix in .github/workflows/e2e-nightly.yaml reconciles Allocation, Infra Assets, and vLLM Inference (integration-on) over completed UTC day against seeded Prometheus TSDB; Cloud Cost and Custom Cost remain explicitly disabled in secret-free CI because pinned opencost:1.121.5 requires external cloud billing buckets or gRPC plugin binaries. Local workstation Docker socket is permission-denied; executes in CI."
     }
   ]
 }

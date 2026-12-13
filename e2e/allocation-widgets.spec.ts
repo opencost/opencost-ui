@@ -40,7 +40,8 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     await api.install({
       overrides: {
         "/allocation/compute": async (req, route) => {
-          const label = `ns-${req.params.window}-${req.params.accumulate}`;
+          const agg = req.params.aggregate || "namespace";
+          const label = `ns-${req.params.window}-${req.params.accumulate}-${agg}`;
           await route.fulfill({
             status: 200,
             json: {
@@ -64,17 +65,33 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     });
 
     await page.goto("/dashboard/2");
-    await expect(page.getByRole("cell", { name: "ns-7d-day" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "ns-7d-day-namespace" })).toBeVisible();
     await page.getByRole("button", { name: "Toggle filter options" }).click();
 
     for (const win of ["today", "yesterday", "24h", "48h", "week", "lastweek", "14d", "7d"]) {
       await page.getByLabel("Window").selectOption(win);
-      await expect(page.getByRole("cell", { name: `ns-${win}-day` })).toBeVisible();
+      await expect(page.getByRole("cell", { name: `ns-${win}-day-namespace` })).toBeVisible();
     }
 
     for (const gran of ["hour", "week", "weeknow", "month", "quarter", "all", "day"]) {
       await page.getByLabel("Granularity").selectOption(gran);
-      await expect(page.getByRole("cell", { name: `ns-7d-${gran}` })).toBeVisible();
+      await expect(page.getByRole("cell", { name: `ns-7d-${gran}-namespace` })).toBeVisible();
+    }
+
+    // AW-04 (R04): Exercise Aggregate by Carbon ComboBox groupings on Allocations dashboard
+    const aggCombo = page.locator("#chart-alloc-aggregate");
+    for (const [label, agg] of [
+      ["Cluster", "cluster"],
+      ["Controller Kind", "controllerKind"],
+      ["Controller", "controller"],
+      ["Pod", "pod"],
+      ["Service", "service"],
+      ["Node", "node"],
+      ["Namespace", "namespace"],
+    ] as const) {
+      await aggCombo.click();
+      await page.getByRole("option", { name: label, exact: true }).click();
+      await expect(page.getByRole("cell", { name: `ns-7d-day-${agg}` })).toBeVisible();
     }
 
     expect(api.unhandled).toEqual([]);
@@ -308,8 +325,12 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     await page.locator("#report-chart-type").selectOption("stackedBar");
     const rechartsSurface = page.locator(".recharts-wrapper > svg.recharts-surface").first();
     await expect(rechartsSurface).toBeVisible();
-    const rcBox = await rechartsSurface.boundingBox();
-    expect(rcBox && rcBox.width > 100 && rcBox.width <= 768).toBe(true);
+    await expect
+      .poll(async () => {
+        const b = await rechartsSurface.boundingBox();
+        return b && b.width > 100 && b.width <= 768;
+      })
+      .toBe(true);
     await expect(page.locator(".recharts-legend-item", { hasText: longLabel })).toBeVisible();
     const rcBar = page.locator(".recharts-bar-rectangle").first();
     await expect(rcBar).toBeAttached();
@@ -330,8 +351,12 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       settledRcBarBox!.y + settledRcBarBox!.height / 2,
     );
     const rcLongTooltip = page.locator(".recharts-default-tooltip").first();
-    await expect(rcLongTooltip).toContainText(longLabel);
-    await expect(rcLongTooltip).toContainText("20");
+    await expect(rcLongTooltip).toContainText(new RegExp(`${longLabel}\\s*:\\s*20(?!\\d)`));
+    const rcTooltipClip = await rcLongTooltip.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(rcTooltipClip.scrollWidth).toBeLessThanOrEqual(rcTooltipClip.clientWidth + 2);
     await page.setViewportSize({ width: 1280, height: 800 });
   });
 

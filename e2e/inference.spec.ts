@@ -175,6 +175,26 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
       await expect(rateWidget).toContainText("$12.000");
     }
 
+    // R04: Exercise Cost per 1M Tokens sibling Cost Basis & Window controls (respecting service cache)
+    const rateBasis = page.locator("select[id*='cost-per-million'][id*='basis'], select[id*='cpm'][id*='basis']").first();
+    if (await rateBasis.count()) {
+      await rateBasis.selectOption("usage");
+      await expect(rateWidget).toContainText("$6.000");
+      await rateBasis.selectOption("allocation");
+      await expect(rateWidget).toContainText("$12.000");
+    }
+    const rateWin = page.locator("select[id*='cost-per-million'][id*='window'], select[id*='cpm'][id*='window']").first();
+    if (await rateWin.count()) {
+      api.clear();
+      await rateWin.selectOption("24h");
+      await expect
+        .poll(() =>
+          api.requests.some((r) => r.path === "/inferenceCost/total" && r.params.window === "24h"),
+        )
+        .toBe(true);
+      await rateWin.selectOption("7d");
+    }
+
     // R04: Exercise AI Inference Idle Cost widget sort & order controls and assert rendered row order reverses
     await filterButtons.nth(2).click();
     const idleSort = page.getByLabel("Sort by").first();

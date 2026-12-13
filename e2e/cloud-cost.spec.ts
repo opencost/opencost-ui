@@ -86,6 +86,49 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       .poll(() => api.requests.some((r) => r.path === "/cloudCost"))
       .toBe(true);
     await page.keyboard.press("Escape");
+
+    // R01 & R04: Independent /cloudCost/view/totals and /cloudCost/status HTTP 500 failure & recovery
+    let failTotals = true;
+    let failStatus = true;
+    await api.install({
+      overrides: {
+        "/cloudCost/view/totals": async (_req, route) => {
+          if (failTotals) {
+            await route.fulfill({ status: 500, json: { code: 500, message: "Totals down" } });
+            return;
+          }
+          await route.fulfill({
+            status: 200,
+            json: { code: 200, data: { combined: { cost: 175, kubernetesPercent: 0.5 } } },
+          });
+        },
+        "/cloudCost/status": async (_req, route) => {
+          if (failStatus) {
+            await route.fulfill({ status: 500, json: { code: 500, message: "Status down" } });
+            return;
+          }
+          await route.fulfill({ status: 200, json: { code: 200, data: [] } });
+        },
+      },
+    });
+    const totalsErrResp = page.waitForResponse(
+      (r) => r.url().includes("/cloudCost/view/totals") && r.status() === 500,
+    );
+    const statusErrResp = page.waitForResponse(
+      (r) => r.url().includes("/cloudCost/status") && r.status() === 500,
+    );
+    await page.goto("/dashboard/3");
+    await Promise.all([totalsErrResp, statusErrResp]);
+    await expect(page.getByRole("heading", { name: "Cloud Cost" })).toBeVisible();
+
+    failTotals = false;
+    failStatus = false;
+    const totalsOkResp = page.waitForResponse(
+      (r) => r.url().includes("/cloudCost/view/totals") && r.status() === 200,
+    );
+    await page.reload();
+    await totalsOkResp;
+    await expect(page.getByText("$175.00").first()).toBeVisible();
   });
 
   test("CL-12..16 (R05): Cloud Cost report creation, autocomplete, and full parsed CSV export", async ({

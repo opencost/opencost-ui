@@ -211,18 +211,14 @@ test.describe("Read-only public demo smoke", () => {
         }
       }
     }
-    // Correlate the owning Cloud Costs table widget directly to its /view/table response
-    // (excluding any summary Totals row so populated assertions verify actual data rows)
-    const cloudTableResps = Array.from(cloudTableByUrl.values());
-    if (cloudTableResps.length > 0) {
-      const latestTableRows = cloudTableResps[cloudTableResps.length - 1];
+    // Correlate each Cloud /view/table response to its owning table rows (excluding summary Totals rows)
+    for (const [, rows] of cloudTableByUrl.entries()) {
       const cloudDataRows = page
         .locator("table tbody tr")
         .filter({ hasNotText: /^Totals\b/i });
-      if (latestTableRows.length > 0) {
+      if (rows.length > 0) {
         await expect(cloudDataRows.first()).toBeVisible();
-        const firstRowText = await cloudDataRows.first().innerText();
-        expect(firstRowText.trim().length).toBeGreaterThan(0);
+        await expect(cloudDataRows.first()).toContainText(/\$\d/);
       } else {
         await expect(page.getByText(/No cloud cost data|No data|No rows/i).first()).toBeVisible();
       }
@@ -279,7 +275,8 @@ test.describe("Read-only public demo smoke", () => {
     const infResps = forView("inference", "/model/inferenceCost/");
     let trend200Populated = false;
     let trend501 = false;
-    let total200Populated = false;
+    let total200PositiveCost = false;
+    let total200PositiveTokens = false;
     let total501 = false;
     for (const r of infResps) {
       expect([200, 501], `Unexpected Inference status on ${r.url}`).toContain(r.status);
@@ -310,7 +307,7 @@ test.describe("Read-only public demo smoke", () => {
           continue;
         }
         const data = r.body?.data as {
-          inferenceCosts?: Record<string, { totalCost?: unknown }>;
+          inferenceCosts?: Record<string, { totalCost?: unknown; totalTokens?: unknown }>;
         } | undefined;
         expect(
           data !== null &&
@@ -321,12 +318,15 @@ test.describe("Read-only public demo smoke", () => {
         for (const entry of Object.values(data?.inferenceCosts ?? {})) {
           expect(typeof entry?.totalCost).toBe("number");
           if (typeof entry?.totalCost === "number" && entry.totalCost > 0) {
-            total200Populated = true;
+            total200PositiveCost = true;
+          }
+          if (typeof entry?.totalTokens === "number" && entry.totalTokens > 0) {
+            total200PositiveTokens = true;
           }
         }
       }
     }
-    // Validate each owning Inference widget independently against its own endpoint outcome
+    // Validate each Inference consumer independently against its own endpoint and filtering rules
     if (trend501) {
       await expect(
         page.getByText("Inference cost tracking is not enabled on this OpenCost instance.").first(),
@@ -342,11 +342,19 @@ test.describe("Read-only public demo smoke", () => {
       await expect(
         page.getByText("Inference cost tracking is not enabled on this OpenCost instance.").first(),
       ).toBeVisible();
-    } else if (total200Populated) {
-      await expect(rateWidget).toBeVisible();
-      await expect(idleWidget).toBeVisible();
     } else {
-      await expect(page.getByText(/No inference|No data/i).first()).toBeVisible();
+      if (total200PositiveTokens) {
+        await expect(rateWidget).toBeVisible();
+        await expect(rateWidget).toContainText(/\$\d/);
+      } else if (total200PositiveCost) {
+        // Positive-cost models with zero tokens legitimately render "No tokens" or empty rate state
+        await expect(rateWidget.or(page.getByText(/No tokens|No inference|No data/i).first())).toBeVisible();
+      }
+      if (total200PositiveCost) {
+        await expect(idleWidget).toBeVisible();
+      } else {
+        await expect(page.getByText(/No inference|No data/i).first()).toBeVisible();
+      }
     }
 
     // 6. Both seeded reports + transient External Cost sampling (no Save)

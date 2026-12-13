@@ -233,20 +233,20 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
       persistedMatrix.length,
     );
 
-    // R02: Verify each of the 9 added widget types renders its type-specific visual element
-    // (chart wrapper, data table, ranked list, or metric cards) rather than a title-only shell
+    // R02: Verify each of the 9 added widget types renders its own source-specific data
+    // (rather than generic chart/table presence or title-only shells)
     const gridItems = page.locator(".dashboard-grid > div");
     await expect(gridItems).toHaveCount(persistedMatrix.length);
     const expectedWidgetRenderers: Array<[number, string, RegExp]> = [
-      [2, ".metric-card", /\$\d+/], // summary-cards
-      [3, ".cds--cc--chart-wrapper", /Cloud Cost/i], // cloud-costs-chart
-      [4, "table", /AWS|GCP|Cloud/i], // cloud-costs-table
-      [5, ".cds--cc--chart-wrapper", /Cost Allocation/i], // cost-allocation-chart
-      [6, "table", /apps|Namespace/i], // cost-allocation-table
-      [7, ".cds--cc--chart-wrapper, table", /Infrastructure Assets/i], // assets-visualization
-      [8, ".cds--cc--chart-wrapper", /AI Inference/i], // inference-cost-chart
-      [9, "[data-testid='inference-cost-per-million']", /1M Tokens|Tokens/i], // inference-cost-per-million
-      [10, "[data-testid='inference-idle-ranking']", /Idle/i], // inference-idle-ranking
+      [2, ".metric-card", /\$41\.00/], // summary-cards (Home allocation fixture total)
+      [3, ".cds--cc--chart-wrapper", /AWS/], // cloud-costs-chart
+      [4, "table", /\$100\.00/], // cloud-costs-table (AWS $100.00 row)
+      [5, ".cds--cc--chart-wrapper", /apps/], // cost-allocation-chart
+      [6, "table", /apps/], // cost-allocation-table (apps namespace row)
+      [7, ".cds--cc--chart-wrapper, table", /prod-node-alpha|\$20\.00/], // assets-visualization
+      [8, ".cds--cc--chart-wrapper", /llama|gpt|claude|No inference/i], // inference-cost-chart
+      [9, "[data-testid='inference-cost-per-million']", /llama|gpt|claude|\$/i], // inference-cost-per-million
+      [10, "[data-testid='inference-idle-ranking']", /llama|gpt|claude|%/i], // inference-idle-ranking
     ];
     for (const [idx, visualSel, pattern] of expectedWidgetRenderers) {
       const container = gridItems.nth(idx);

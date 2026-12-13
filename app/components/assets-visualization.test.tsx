@@ -131,10 +131,10 @@ describe("AssetsVisualization", () => {
     });
   });
 
-  // R29 (component-boundary component-boundary scope): AssetsVisualization unmounts its filter panel
-  // while loading, so overlapping-response cancellation is verified at the component boundary via
-  // StrictMode effect re-execution for both late success and late rejection.
-  it("AS-08 (R29): ignores late out-of-order fetchAssets success and rejection after cleanup", async () => {
+  // AssetsVisualization unmounts its filter panel while loading, so overlapping-response
+  // cancellation is verified at the component boundary via StrictMode effect re-execution for
+  // both late success and late rejection.
+  it("ignores late out-of-order fetchAssets success and rejection after cleanup", async () => {
     let resolveStale!: (assets: Asset[]) => void;
     let resolveFresh!: (assets: Asset[]) => void;
     const stalePromise = new Promise<Asset[]>((r) => {

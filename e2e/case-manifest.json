@@ -415,7 +415,7 @@
       "unresolvedSubcases": [
         "Long-label wrapping on Cloud/Assets sibling Carbon charts"
       ],
-      "note": "Carbon Allocation 480px long-label unclipped tooltip ($20.00), Recharts 768px narrow long-label legend/tooltip ($20.00), and scheduled light/dark captures pass; Cloud/Assets sibling long-label wrapping tracked as partial."
+      "note": "Carbon Allocation 480px long-label unclipped tooltip ($20.00), Recharts 768px narrow long-label legend and unclipped tooltip (exact longLabel : 20), and scheduled light/dark captures pass; Cloud/Assets sibling Carbon long-label wrapping tracked as partial."
     },
     {
       "id": "RP-01",
@@ -758,7 +758,7 @@
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "assets-e2e",
       "status": "passing",
-      "note": "component-boundary R29 component-boundary scope (component-boundary-scope): browser verifies HTTP 500 error, empty state, in-flight loading state, and $15.00 recovery while preserving filter-panel unmount during load; overlapping out-of-order fetchAssets success/rejection cancellation is verified at the component boundary in app/components/assets-visualization.test.tsx."
+      "note": "Browser E2E verifies HTTP 500 error, empty state, in-flight loading state, and $15.00 recovery while preserving AssetsVisualization loading-state filter unmount; out-of-order fetchAssets success and rejection cancellation is verified at the component boundary in app/components/assets-visualization.test.tsx."
     },
     {
       "id": "AS-09",

@@ -210,7 +210,9 @@ test.describe("Allocation reports (AL-01..10)", () => {
       settledSectorBox!.x + settledSectorBox!.width / 2,
       settledSectorBox!.y + settledSectorBox!.height / 2,
     );
-    await expect(page.locator(".recharts-default-tooltip").first()).toContainText(/60|40/);
+    await expect(page.locator(".recharts-default-tooltip").first()).toContainText(
+      /(apps\/cluster-east\s*:\s*60|batch\/cluster-west\s*:\s*40)(?!\d)/,
+    );
     await expect(page.getByText("$100.00").first()).toBeVisible();
     await page.locator("#report-chart-type").selectOption("table");
 

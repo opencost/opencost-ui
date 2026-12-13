@@ -32,6 +32,16 @@ gzip_types
     text/x-component
     text/x-cross-domain-policy;
 
+# Certificate and key for the optional TLS listener (TLS_CERT_FILE and
+# TLS_KEY_FILE, see docker-entrypoint.sh). They are nginx variables so that,
+# with ssl_certificate_cache, nginx re-reads rotated files without a restart.
+map $ssl_server_name $ui_tls_certificate {
+    default "${TLS_CERT_FILE}";
+}
+map $ssl_server_name $ui_tls_certificate_key {
+    default "${TLS_KEY_FILE}";
+}
+
 upstream model {
     # Update to the cost model endpoint
     # Example: host.docker.internal:9003;
@@ -64,8 +74,12 @@ server {
     }
 
     add_header ETag "1.96.0";
-    listen ${UI_PORT};
-    listen [::]:${UI_PORT};
+    listen ${UI_PORT}${UI_LISTEN_SSL};
+    listen [::]:${UI_PORT}${UI_LISTEN_SSL};
+    # TLS settings for this listener and for an https:// API upstream. The
+    # entrypoint writes them when TLS_CERT_FILE/TLS_KEY_FILE or
+    # API_SCHEME=https are set; otherwise the directory is empty.
+    include /etc/nginx/opencost-ui.d/*.conf;
     resolver 127.0.0.1 valid=5s;
     location /healthz {
         access_log /dev/null;
@@ -78,7 +92,7 @@ server {
         proxy_connect_timeout       ${PROXY_CONNECT_TIMEOUT};
         proxy_send_timeout          ${PROXY_SEND_TIMEOUT};
         proxy_read_timeout          ${INFERENCE_PROXY_READ_TIMEOUT};
-        proxy_pass http://model/inferenceCost/;
+        proxy_pass ${API_SCHEME}://model/inferenceCost/;
         proxy_redirect off;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
@@ -89,7 +103,7 @@ server {
         proxy_connect_timeout       ${PROXY_CONNECT_TIMEOUT};
         proxy_send_timeout          ${PROXY_SEND_TIMEOUT};
         proxy_read_timeout          ${PROXY_READ_TIMEOUT};
-        proxy_pass http://model/;
+        proxy_pass ${API_SCHEME}://model/;
         proxy_redirect off;
         proxy_http_version 1.1;
         proxy_set_header Connection "";

@@ -164,16 +164,23 @@ test.describe("Read-only public demo smoke", () => {
     await expect
       .poll(async () => {
         const c = forView("cloud", "/model/cloudCost");
-        const tableAggs = new Set(
-          c
-            .filter((r) => r.url.includes("/view/table"))
-            .map((r) => new URL(r.url).searchParams.get("aggregate") ?? "provider"),
-        );
+        const aggSet = (substr: string) =>
+          new Set(
+            c
+              .filter((r) => r.url.includes(substr))
+              .map((r) => new URL(r.url).searchParams.get("aggregate") ?? "provider"),
+          );
+        const tableAggs = aggSet("/view/table");
+        const graphAggs = aggSet("/view/graph");
+        const totalsAggs = aggSet("/view/totals");
         return (
-          c.some((r) => r.url.includes("/view/totals")) &&
-          c.some((r) => r.url.includes("/view/graph")) &&
+          c.some((r) => r.url.includes("/status")) &&
           tableAggs.has("provider") &&
-          tableAggs.has("service")
+          tableAggs.has("service") &&
+          graphAggs.has("provider") &&
+          graphAggs.has("service") &&
+          totalsAggs.has("provider") &&
+          totalsAggs.has("service")
         );
       })
       .toBe(true);
@@ -257,16 +264,19 @@ test.describe("Read-only public demo smoke", () => {
           cloudTableByAggregate.get("provider")?.status === 200 &&
           cloudGraphByAggregate.get("provider") === 200 &&
           cloudTotalsByAggregate.get("provider") === 200 &&
-          (cloudStatusHttp === null || cloudStatusHttp === 200),
+          cloudStatusHttp === 200,
       },
       {
         agg: "service",
         card: serviceCard,
         allOk:
           cloudTableByAggregate.get("service")?.status === 200 &&
-          cloudTotalsByAggregate.get("service") === 200,
+          cloudGraphByAggregate.get("service") === 200 &&
+          cloudTotalsByAggregate.get("service") === 200 &&
+          cloudStatusHttp === 200,
       },
     ];
+    const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     for (const { agg, card, allOk } of cloudConsumers) {
       const tableOutcome = cloudTableByAggregate.get(agg);
       expect(tableOutcome, `Missing /view/table response for aggregate=${agg}`).toBeDefined();
@@ -282,9 +292,15 @@ test.describe("Read-only public demo smoke", () => {
         });
         await expect(owningDataRows.first()).toBeVisible();
         if (expectedName) {
-          await expect(owningDataRows.first()).toContainText(expectedName);
+          await expect(owningDataRows.first().getByRole("cell").first()).toContainText(
+            expectedName,
+          );
         }
-        await expect(owningDataRows.first()).toContainText(expectedCost);
+        await expect(
+          owningDataRows
+            .first()
+            .getByRole("cell", { name: new RegExp(`^\\s*\\$${escapeRegExp(expectedCost)}\\s*$`) }),
+        ).toBeVisible();
       } else {
         await expect(
           card.getByText(/No cloud cost data|No data|No rows|not enabled|error/i).first(),

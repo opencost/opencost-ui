@@ -110,10 +110,14 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
     await expect(page.getByText("llama-3-70b").first()).toBeVisible();
     await expect(page.getByText("No tokens").first()).toBeVisible();
 
-    // Expand filters on the trend widget
+    // Expand filters on the trend widget and scope assertions strictly to the owning trend card
+    const trendCard = page
+      .locator(".v2-widget-card")
+      .filter({ has: page.locator("#inference-trend-window") })
+      .first();
     await page.getByRole("button", { name: "Toggle filter options" }).first().click();
 
-    // All 8 Trend Windows with discriminating series keys
+    // All 8 Trend Windows with discriminating series keys inside the owning trend card
     const trendWin = page.locator("#inference-trend-window");
     for (const [win, expectedKey, expectFetch] of [
       ["today", "m-today", true],
@@ -136,7 +140,7 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
           )
           .toBe(true);
       }
-      await expect(page.getByText(expectedKey).first()).toBeVisible();
+      await expect(trendCard.getByText(expectedKey).first()).toBeVisible();
     }
 
     // All 3 Aggregate-by options (note: returning to initial model_name may be served from service cache)
@@ -157,7 +161,7 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
           )
           .toBe(true);
       }
-      await expect(page.getByText(expectedLabel).first()).toBeVisible();
+      await expect(trendCard.getByText(expectedLabel).first()).toBeVisible();
     }
 
     // All 4 Granularities (returning to initial day may be served from service cache)
@@ -284,26 +288,61 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
     const idleRanking = page.getByTestId("inference-idle-ranking");
     const idleItems = idleRanking.locator("li");
     await expect(idleItems.first()).toContainText("mistral-7b");
-    for (const [win, expectedKey] of [
-      ["today", "m-today"],
-      ["yesterday", "m-yest"],
-      ["24h", "m-24h"],
-      ["48h", "m-48h"],
-      ["week", "m-week"],
-      ["lastweek", "m-lweek"],
-      ["14d", "m-14d"],
-      ["7d", "mistral-7b"],
+    for (const [win, expectedKey, mult] of [
+      ["today", "m-today", 1],
+      ["yesterday", "m-yest", 2],
+      ["24h", "m-24h", 3],
+      ["48h", "m-48h", 4],
+      ["week", "m-week", 5],
+      ["lastweek", "m-lweek", 6],
+      ["14d", "m-14d", 7],
+      ["7d", "mistral-7b", 1],
     ] as const) {
+      api.clear();
       await idleWin.selectOption(win);
+      const expectedIdle = (120 * mult).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      const expectedAlloc = (240 * mult).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
       await expect(idleRanking).toContainText(expectedKey);
+      await expect(idleRanking).toContainText(`$${expectedIdle} of $${expectedAlloc}`);
+      if (win !== "7d") {
+        // Usage basis was not previously fetched by rateWin for these windows, so Idle must fetch it
+        expect(
+          api.requests.some(
+            (r) =>
+              r.path === "/inferenceCost/total" &&
+              r.params.window === win &&
+              r.params.costBasis === "usage" &&
+              r.params.aggregate === "model_name",
+          ),
+        ).toBe(true);
+      }
     }
     for (const [agg, expectedKey] of [
       ["model_version", "v2.1"],
       ["workload_type", "batch-infer"],
       ["model_name", "mistral-7b"],
     ] as const) {
+      api.clear();
       await idleAgg.selectOption(agg);
       await expect(idleRanking).toContainText(expectedKey);
+      await expect(idleRanking).toContainText("$120.00 of $240.00");
+      if (agg !== "model_name") {
+        expect(
+          api.requests.some(
+            (r) =>
+              r.path === "/inferenceCost/total" &&
+              r.params.window === "7d" &&
+              r.params.costBasis === "usage" &&
+              r.params.aggregate === agg,
+          ),
+        ).toBe(true);
+      }
     }
     await idleOrder.selectOption("asc");
     await expect(idleItems.first()).toContainText("llama-3-70b");

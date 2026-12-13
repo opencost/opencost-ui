@@ -625,7 +625,7 @@
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "allocation-reports-e2e",
       "status": "passing",
-      "note": "All report groupings, custom label/annotation key save-reopen persistence, ordered multi-grouping (namespace,cluster), all Measure/Granularity enums, fixed-clock Last 14/30 UTC windows, and all 6 chart visualizers are verified."
+      "note": "All 13 predefined report groupings, custom label/annotation key save-reopen persistence, ordered multi-grouping (namespace,cluster), all Measure/Granularity enums, fixed-clock Last 14/30 UTC windows, and all 6 chart visualizers are verified."
     },
     {
       "id": "AL-05",
@@ -906,7 +906,7 @@
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "cloud-cost-e2e",
       "status": "passing",
-      "note": "Cloud Cost dashboard summary totals/status independent 500 failure and recovery states verified on /dashboard/3."
+      "note": "Home CostSummaryCards Cloud Cost card independent /cloudCost/view/totals HTTP 500 fallback ($0.00 while Allocation $41.00 remains healthy) and recovery ($175.00), plus /dashboard/3 totals/status 500 failure and recovery."
     },
     {
       "id": "CL-11",
@@ -916,7 +916,7 @@
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "cloud-cost-e2e",
       "status": "passing",
-      "note": "Standalone Cloud Costs Table widget Date range, Breakdown, and Cost metric controls verified with decoded query params and owning rows on /dashboard/3."
+      "note": "Standalone Cloud Costs Table widget (.v2-widget-card) full Date range (7 windows), Breakdown (all 6 including item), and Cost metric (all 4) matrix with decoded query params and owning rows on /dashboard/3."
     },
     {
       "id": "CL-12",

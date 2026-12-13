@@ -87,31 +87,51 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       .toBe(true);
     await page.keyboard.press("Escape");
 
-    // Standalone Cloud Costs Table widget (second widget on /dashboard/3) controls & owning rows
+    // Standalone Cloud Costs Table widget (second widget on /dashboard/3) full Date range,
+    // Breakdown (all 6), and Cost metric (all 4) matrix with owning rows (CL-11)
     const standaloneCard = page
       .locator(".v2-widget-card")
       .filter({ hasText: "Cloud Costs Table" })
       .first();
     await standaloneCard.getByRole("button", { name: "Toggle filter options" }).click();
-    for (const [agg, win, metric] of [
-      ["provider", "24h", "ListCost"],
-      ["accountID", "today", "InvoicedCost"],
-      ["service", "14d", "AmortizedNetCost"],
-    ] as const) {
+    for (const win of ["today", "yesterday", "24h", "48h", "week", "14d", "lastweek"]) {
       api.clear();
       await standaloneCard.getByLabel("Date range").selectOption(win);
+      await expect(standaloneCard.getByText(`cloud-service-${win}`).first()).toBeVisible();
+      if (win !== "lastweek") {
+        expect(
+          api.requests.some(
+            (r) =>
+              r.path === "/cloudCost/view/table" &&
+              r.params.aggregate === "service" &&
+              r.params.window === win,
+          ),
+        ).toBe(true);
+      }
+    }
+    for (const agg of ["provider", "accountID", "invoiceEntityID", "category", "service"]) {
       await standaloneCard.getByLabel("Breakdown").selectOption(agg);
+      await expect(standaloneCard.getByText(`cloud-${agg}-lastweek`).first()).toBeVisible();
+    }
+    api.clear();
+    await standaloneCard.getByLabel("Breakdown").selectOption("item");
+    await expect(standaloneCard.getByText("web-prod-1").first()).toBeVisible();
+    await standaloneCard.getByLabel("Breakdown").selectOption("service");
+    await standaloneCard.getByLabel("Date range").selectOption("14d");
+    for (const metric of ["ListCost", "InvoicedCost", "AmortizedCost", "AmortizedNetCost"]) {
+      api.clear();
       await standaloneCard.getByLabel("Cost metric").selectOption(metric);
-      await expect(standaloneCard.getByText(`cloud-${agg}-${win}`).first()).toBeVisible();
-      expect(
-        api.requests.some(
-          (r) =>
-            r.path === "/cloudCost/view/table" &&
-            r.params.aggregate === agg &&
-            r.params.window === win &&
-            r.params.costMetric === metric,
-        ),
-      ).toBe(true);
+      await expect(standaloneCard.getByText("cloud-service-14d").first()).toBeVisible();
+      if (metric !== "AmortizedNetCost") {
+        expect(
+          api.requests.some(
+            (r) =>
+              r.path === "/cloudCost/view/table" &&
+              r.params.costMetric === metric &&
+              r.params.window === "14d",
+          ),
+        ).toBe(true);
+      }
     }
 
     // Independent /cloudCost/view/totals HTTP 500 (siblings 200) -> recovery -> independent /cloudCost/status HTTP 500
@@ -175,12 +195,34 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
     await page.reload();
     await Promise.all([totalsOkPhase3, statusOkPhase3]);
     await expect(page.getByText("$175.00").first()).toBeVisible();
+
+    // CL-10: CostSummaryCards on Home (/) Cloud Cost card failure fallback ($0.00) and recovery ($175.00)
+    failTotals = true;
+    const homeTotalsErr = page.waitForResponse(
+      (r) => r.url().includes("/cloudCost/view/totals") && r.status() === 500,
+    );
+    await page.goto("/");
+    await homeTotalsErr;
+    const cloudSummaryCard = page.locator(".metric-card").filter({ hasText: "Cloud Cost" }).first();
+    await expect(cloudSummaryCard).toBeVisible();
+    await expect(cloudSummaryCard).toContainText("$0.00");
+    // Allocation summary card remains healthy during independent Cloud failure
+    await expect(page.locator(".metric-card").filter({ hasText: /Total Cost|Cluster/i }).first()).toContainText("$41.00");
+
+    failTotals = false;
+    const homeTotalsOk = page.waitForResponse(
+      (r) => r.url().includes("/cloudCost/view/totals") && r.status() === 200,
+    );
+    await page.reload();
+    await homeTotalsOk;
+    await expect(cloudSummaryCard).toContainText("$175.00");
   });
 
   test("CL-12..16 (R05): Cloud Cost report creation, autocomplete, and full parsed CSV export", async ({
     page,
     api,
   }) => {
+    test.setTimeout(60_000);
     await page.goto("/reports");
     await page.getByRole("button", { name: /Create Report/i }).click();
     const modal = page.locator(".cds--modal.is-visible");
@@ -214,13 +256,15 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       ["GCP", "50"],
     ]);
 
-    // CL-12..15: Exercise all 6 Cloud report Breakdowns and all 4 Cost Metrics with discriminating owning rows
+    // CL-12..15: Exercise all 6 Cloud report Breakdowns, all 4 Cost Metrics, and all 7 Granularities
+    // with required/absent decoded params and discriminating owning rows
     await api.install({
       overrides: {
         "/cloudCost/view/table": async (req, route) => {
           const agg = req.params.aggregate || "provider";
           const metric = req.params.costMetric || "AmortizedNetCost";
-          const rowName = `report-${agg}-${metric}`;
+          const acc = req.params.accumulate || "day";
+          const rowName = `report-${agg}-${metric}-${acc}`;
           await route.fulfill({
             status: 200,
             json: {
@@ -238,8 +282,16 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       },
     });
     for (const agg of ["accountID", "invoiceEntityID", "service", "category", "provider"]) {
+      api.clear();
       await page.locator("#report-cloud-grouping").selectOption(agg);
-      await expect(page.getByRole("cell", { name: `report-${agg}-AmortizedNetCost` })).toBeVisible();
+      await expect(page.getByRole("cell", { name: `report-${agg}-AmortizedNetCost-day` })).toBeVisible();
+      const matching = api.requests.find(
+        (r) => r.path === "/cloudCost/view/table" && r.params.aggregate === agg,
+      );
+      expect(matching).toBeDefined();
+      expect(matching!.params.metrics).toBeUndefined();
+      expect(matching!.params.includeIdle).toBeUndefined();
+      expect(matching!.params.includeUnallocated).toBeUndefined();
     }
     // Item grouping queries /cloudCost directly (not /cloudCost/view/table) and renders item rows
     api.clear();
@@ -249,15 +301,30 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       .toBe(true);
     await expect(page.getByRole("cell", { name: /aws\/ec2\/i-web-1|web-prod-1/i }).first()).toBeVisible();
     await page.locator("#report-cloud-grouping").selectOption("provider");
-    await expect(page.getByRole("cell", { name: "report-provider-AmortizedNetCost" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "report-provider-AmortizedNetCost-day" })).toBeVisible();
     for (const metric of ["ListCost", "InvoicedCost", "AmortizedCost", "AmortizedNetCost"]) {
       await page.locator("#report-cloud-metric").selectOption(metric);
-      await expect(page.getByRole("cell", { name: `report-provider-${metric}` })).toBeVisible();
+      await expect(page.getByRole("cell", { name: `report-provider-${metric}-day` })).toBeVisible();
+    }
+    const cloudGranSelect = page.locator("select").filter({ hasText: "Whole window" }).first();
+    for (const gran of ["hour", "week", "weeknow", "month", "quarter", "all", "day"]) {
+      api.clear();
+      await cloudGranSelect.selectOption(gran);
+      await expect(
+        page.getByRole("cell", { name: `report-provider-AmortizedNetCost-${gran}` }),
+      ).toBeVisible();
+      if (gran !== "day") {
+        expect(
+          api.requests.some(
+            (r) => r.path === "/cloudCost/view/table" && r.params.accumulate === gran,
+          ),
+        ).toBe(true);
+      }
     }
 
     // CL-16: Cloud Cost report empty, malformed payload, independent table/graph/totals/status 500
-    // failures, query-correlated running-to-terminal settlement, no-download export suppression,
-    // and recovery + restored export
+    // failures, synchronized running-to-terminal settlement across all 4 joined endpoints,
+    // post-activation no-download export suppression, and recovery + restored export
     let mode:
       | "empty"
       | "malformed"
@@ -272,9 +339,26 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
     };
     page.on("download", downloadListener);
 
+    let runGatePromise: Promise<void> | null = null;
+    let releaseRunGate: (() => void) | null = null;
+    let onTableArrived: (() => void) | null = null;
+    const armRunGate = () => {
+      runGatePromise = new Promise<void>((resolve) => {
+        releaseRunGate = resolve;
+      });
+      return new Promise<void>((resolve) => {
+        onTableArrived = resolve;
+      });
+    };
+    const awaitRunGate = async () => {
+      const gate = runGatePromise;
+      if (gate) await gate;
+    };
+
     await api.install({
       overrides: {
         "/cloudCost/status": async (_req, route) => {
+          await awaitRunGate();
           if (mode === "statusError") {
             await route.fulfill({ status: 500, json: { code: 500, message: "Cloud status down" } });
             return;
@@ -282,6 +366,7 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
           await route.fulfill({ status: 200, json: { code: 200, data: [] } });
         },
         "/cloudCost/view/totals": async (_req, route) => {
+          await awaitRunGate();
           if (mode === "empty") {
             await route.fulfill({ status: 200, json: { code: 200, data: { combined: { cost: 0 } } } });
             return;
@@ -300,6 +385,7 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
           });
         },
         "/cloudCost/view/graph": async (_req, route) => {
+          await awaitRunGate();
           if (mode === "empty") {
             await route.fulfill({ status: 200, json: { code: 200, data: [] } });
             return;
@@ -327,6 +413,12 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
           });
         },
         "/cloudCost/view/table": async (_req, route) => {
+          if (onTableArrived) {
+            const notify = onTableArrived;
+            onTableArrived = null;
+            notify();
+          }
+          await awaitRunGate();
           if (mode === "empty") {
             await route.fulfill({ status: 200, json: { code: 200, data: [] } });
             return;
@@ -365,114 +457,119 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
         return win === expectedWindow;
       });
 
-    const assertSuppressedExport = async () => {
+    const runSynchronizedPhase = async (
+      expectedWindow: string,
+      statuses: { table: number; graph: number; totals: number; status: number },
+      trigger: () => Promise<void>,
+    ) => {
+      const arrived = armRunGate();
+      const tableResp = waitCloudEndpoint("/cloudCost/view/table", expectedWindow, statuses.table);
+      const graphResp = waitCloudEndpoint("/cloudCost/view/graph", expectedWindow, statuses.graph);
+      const totalsResp = waitCloudEndpoint("/cloudCost/view/totals", expectedWindow, statuses.totals);
+      const statusResp = waitCloudEndpoint("/cloudCost/status", null, statuses.status);
+      await trigger();
+      await arrived;
+      // Observe owning running state before releasing all four gated responses
+      await expect(page.getByRole("button", { name: "Running..." })).toBeDisabled();
+      runGatePromise = null;
+      releaseRunGate?.();
+      const [t, g, tot, st] = await Promise.all([tableResp, graphResp, totalsResp, statusResp]);
+      // Observe owning terminal transition back to enabled Run Report
       await expect(page.getByRole("button", { name: "Run Report" })).toBeEnabled();
+      return { table: t, graph: g, totals: tot, status: st };
+    };
+
+    const assertSuppressedExport = async () => {
       await expect(page.getByText("$150.00")).toHaveCount(0);
       await expect(page.getByText("Run report before exporting.")).toBeHidden({ timeout: 4000 });
-      const downloadPromise = page
+      await page.getByRole("button", { name: "Export" }).click();
+      await expect(page.getByText("Run report before exporting.")).toBeVisible();
+      // Complete bounded post-activation observation window after Export click finishes
+      const lateDownload = await page
         .waitForEvent("download", { timeout: 350 })
         .then(() => true)
         .catch(() => false);
-      await page.getByRole("button", { name: "Export" }).click();
-      await expect(page.getByText("Run report before exporting.")).toBeVisible();
-      expect(await downloadPromise).toBe(false);
+      expect(lateDownload).toBe(false);
       expect(unexpectedDownloads).toBe(0);
     };
 
     const yesterdayWindow = "2026-03-08T00:00:00Z,2026-03-08T23:59:59Z";
 
-    // Empty state: today -> await all 3 joined view endpoints for exact window
-    const todayWin = "2026-03-09T00:00:00Z,2026-03-09T23:59:59Z";
-    const emptyTable = waitCloudEndpoint("/cloudCost/view/table", todayWin, 200);
-    const emptyGraph = waitCloudEndpoint("/cloudCost/view/graph", todayWin, 200);
-    const emptyTotals = waitCloudEndpoint("/cloudCost/view/totals", todayWin, 200);
-    await page.locator("#report-window-preset").selectOption("today");
-    expect((await (await emptyTable).json()).data).toEqual([]);
-    expect((await (await emptyGraph).json()).data).toEqual([]);
-    await emptyTotals;
+    // Empty state: today -> all 4 joined endpoints 200
+    const emptyRes = await runSynchronizedPhase(
+      "2026-03-09T00:00:00Z,2026-03-09T23:59:59Z",
+      { table: 200, graph: 200, totals: 200, status: 200 },
+      () => page.locator("#report-window-preset").selectOption("today").then(() => {}),
+    );
+    expect((await emptyRes.table.json()).data).toEqual([]);
+    expect((await emptyRes.graph.json()).data).toEqual([]);
     await expect(page.getByText(/No data|Total:\s*\$0\.00/i).first()).toBeVisible();
     await assertSuppressedExport();
 
-    // Malformed payload: last7 -> await all 3 joined view endpoints for exact window
+    // Malformed payload: last7 -> all 4 joined endpoints 200 with null data
     mode = "malformed";
-    const last7Win = "2026-03-03T00:00:00Z,2026-03-09T23:59:59Z";
-    const malTable = waitCloudEndpoint("/cloudCost/view/table", last7Win, 200);
-    const malGraph = waitCloudEndpoint("/cloudCost/view/graph", last7Win, 200);
-    const malTotals = waitCloudEndpoint("/cloudCost/view/totals", last7Win, 200);
-    await page.locator("#report-window-preset").selectOption("last7");
-    expect((await (await malTable).json()).data).toBeNull();
-    expect((await (await malGraph).json()).data).toBeNull();
-    expect((await (await malTotals).json()).data).toBeNull();
+    const malRes = await runSynchronizedPhase(
+      "2026-03-03T00:00:00Z,2026-03-09T23:59:59Z",
+      { table: 200, graph: 200, totals: 200, status: 200 },
+      () => page.locator("#report-window-preset").selectOption("last7").then(() => {}),
+    );
+    expect((await malRes.table.json()).data).toBeNull();
+    expect((await malRes.graph.json()).data).toBeNull();
+    expect((await malRes.totals.json()).data).toBeNull();
     await expect(page.getByText(/No data|Total:\s*\$0\.00|error/i).first()).toBeVisible();
     await assertSuppressedExport();
 
-    // Independent table-only HTTP 500 (graph/totals 200): last14
+    // Independent table-only HTTP 500 (graph/totals/status 200): last14
     mode = "tableError";
-    const last14Win = "2026-02-24T00:00:00Z,2026-03-09T23:59:59Z";
-    const tableErrResp = waitCloudEndpoint("/cloudCost/view/table", last14Win, 500);
-    const tableErrGraphResp = waitCloudEndpoint("/cloudCost/view/graph", last14Win, 200);
-    const tableErrTotalsResp = waitCloudEndpoint("/cloudCost/view/totals", last14Win, 200);
-    await page.locator("#report-window-preset").selectOption("last14");
-    await Promise.all([tableErrResp, tableErrGraphResp, tableErrTotalsResp]);
+    await runSynchronizedPhase(
+      "2026-02-24T00:00:00Z,2026-03-09T23:59:59Z",
+      { table: 500, graph: 200, totals: 200, status: 200 },
+      () => page.locator("#report-window-preset").selectOption("last14").then(() => {}),
+    );
     await expect(page.getByText(/500|failed|error/i).first()).toBeVisible();
     await assertSuppressedExport();
 
-    // Independent graph-only HTTP 500 (table/totals 200): last30
+    // Independent graph-only HTTP 500 (table/totals/status 200): last30
     mode = "graphError";
-    const last30Win = "2026-02-08T00:00:00Z,2026-03-09T23:59:59Z";
-    const graphErrResp = waitCloudEndpoint("/cloudCost/view/graph", last30Win, 500);
-    const graphErrTableResp = waitCloudEndpoint("/cloudCost/view/table", last30Win, 200);
-    const graphErrTotalsResp = waitCloudEndpoint("/cloudCost/view/totals", last30Win, 200);
-    await page.locator("#report-window-preset").selectOption("last30");
-    await Promise.all([graphErrResp, graphErrTableResp, graphErrTotalsResp]);
+    await runSynchronizedPhase(
+      "2026-02-08T00:00:00Z,2026-03-09T23:59:59Z",
+      { table: 200, graph: 500, totals: 200, status: 200 },
+      () => page.locator("#report-window-preset").selectOption("last30").then(() => {}),
+    );
     await expect(page.getByText(/500|failed|error/i).first()).toBeVisible();
     await assertSuppressedExport();
 
-    // Independent totals-only HTTP 500 (table/graph/status 200): reload resets cache -> yesterday window
+    // Independent totals-only HTTP 500 (table/graph/status 200): reload -> yesterday window
     mode = "totalsError";
-    const totalsErrReportResp = waitCloudEndpoint("/cloudCost/view/totals", yesterdayWindow, 500);
-    const totalsErrTableResp = waitCloudEndpoint("/cloudCost/view/table", yesterdayWindow, 200);
-    const totalsErrGraphResp = waitCloudEndpoint("/cloudCost/view/graph", yesterdayWindow, 200);
-    const totalsErrStatusResp = waitCloudEndpoint("/cloudCost/status", null, 200);
-    await page.reload();
-    await Promise.all([
-      totalsErrReportResp,
-      totalsErrTableResp,
-      totalsErrGraphResp,
-      totalsErrStatusResp,
-    ]);
+    await runSynchronizedPhase(
+      yesterdayWindow,
+      { table: 200, graph: 200, totals: 500, status: 200 },
+      () => page.reload().then(() => {}),
+    );
     await expect(page.getByText(/500|failed|error/i).first()).toBeVisible();
     await assertSuppressedExport();
 
-    // Independent status-only HTTP 500 (table/graph/totals 200): reload resets in-memory status cache -> yesterday window
+    // Independent status-only HTTP 500 (table/graph/totals 200): reload -> yesterday window
     mode = "statusError";
-    const statusErrReportResp = waitCloudEndpoint("/cloudCost/status", null, 500);
-    const statusErrTableResp = waitCloudEndpoint("/cloudCost/view/table", yesterdayWindow, 200);
-    const statusErrGraphResp = waitCloudEndpoint("/cloudCost/view/graph", yesterdayWindow, 200);
-    const statusErrTotalsResp = waitCloudEndpoint("/cloudCost/view/totals", yesterdayWindow, 200);
-    await page.reload();
-    await Promise.all([
-      statusErrReportResp,
-      statusErrTableResp,
-      statusErrGraphResp,
-      statusErrTotalsResp,
-    ]);
+    await runSynchronizedPhase(
+      yesterdayWindow,
+      { table: 200, graph: 200, totals: 200, status: 500 },
+      () => page.reload().then(() => {}),
+    );
     await expect(page.getByText(/500|failed|error/i).first()).toBeVisible();
     await assertSuppressedExport();
 
     // Recovery: reload with all 4 endpoints 200 for exact yesterday window, verify restored CSV export
     page.off("download", downloadListener);
     mode = "ok";
-    const okTable = waitCloudEndpoint("/cloudCost/view/table", yesterdayWindow, 200);
-    const okGraph = waitCloudEndpoint("/cloudCost/view/graph", yesterdayWindow, 200);
-    const okTotals = waitCloudEndpoint("/cloudCost/view/totals", yesterdayWindow, 200);
-    const okStatus = waitCloudEndpoint("/cloudCost/status", null, 200);
-    await page.reload();
-    expect((await (await okTable).json()).data).toEqual([
+    const okRes = await runSynchronizedPhase(
+      yesterdayWindow,
+      { table: 200, graph: 200, totals: 200, status: 200 },
+      () => page.reload().then(() => {}),
+    );
+    expect((await okRes.table.json()).data).toEqual([
       { name: "AWS", cost: 150, kubernetesPercent: 0.5 },
     ]);
-    await Promise.all([okGraph, okTotals, okStatus]);
-    await expect(page.getByRole("button", { name: "Run Report" })).toBeEnabled();
     await expect(page.getByText("$150.00").first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Export" })).toBeEnabled();
     const [recoveredDownload] = await Promise.all([

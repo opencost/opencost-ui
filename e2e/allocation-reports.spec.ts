@@ -116,16 +116,21 @@ test.describe("Allocation reports (AL-01..10)", () => {
       await expect(page.getByRole("cell", { name: `namespace-${gran}-totalCost` })).toBeVisible();
     }
 
-    // AL-04: Exercise report primary grouping presets + custom label/annotation key + Save & reopen persistence
+    // AL-04: Exercise all 13 predefined report primary groupings + custom label/annotation key + Save & reopen persistence
     const primaryGrouping = page.locator("#report-grouping-0");
     for (const [label, agg] of [
       ["Cluster", "cluster"],
       ["Node", "node"],
       ["Controller Kind", "controllerKind"],
       ["Controller", "controller"],
+      ["DaemonSet", "daemonset"],
+      ["Deployment", "deployment"],
+      ["Job", "job"],
+      ["Service", "service"],
+      ["StatefulSet", "statefulset"],
       ["Pod", "pod"],
       ["Container", "container"],
-      ["Service", "service"],
+      ["label:app.kubernetes.io/name", "label:app.kubernetes.io/name"],
       ["Namespace", "namespace"],
     ] as const) {
       await primaryGrouping.click();

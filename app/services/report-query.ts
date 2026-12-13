@@ -156,6 +156,26 @@ function safeTimeBucketLabel(raw: unknown, bracketIndex: number): string {
   });
 }
 
+/** Add UTC months while clamping the day-of-month to the target month's length. */
+function addUtcMonthsClamped(base: Date, months: number): Date {
+  const totalMonths = base.getUTCMonth() + months;
+  const targetYear = base.getUTCFullYear() + Math.floor(totalMonths / 12);
+  const targetMonth = ((totalMonths % 12) + 12) % 12;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const day = Math.min(base.getUTCDate(), lastDay);
+  return new Date(
+    Date.UTC(
+      targetYear,
+      targetMonth,
+      day,
+      base.getUTCHours(),
+      base.getUTCMinutes(),
+      base.getUTCSeconds(),
+      base.getUTCMilliseconds(),
+    ),
+  );
+}
+
 function utcBracketApproxDate(windowIso: string, accumulate: string, index: number): Date | null {
   const rng = parseReportWindowRange(windowIso);
   if (!rng) return null;
@@ -168,16 +188,10 @@ function utcBracketApproxDate(windowIso: string, accumulate: string, index: numb
     case "week":
     case "weeknow":
       return new Date(rng.start.getTime() + index * 7 * 24 * 60 * 60 * 1000);
-    case "month": {
-      const d = new Date(rng.start);
-      d.setUTCMonth(d.getUTCMonth() + index);
-      return d;
-    }
-    case "quarter": {
-      const d = new Date(rng.start);
-      d.setUTCMonth(d.getUTCMonth() + index * 3);
-      return d;
-    }
+    case "month":
+      return addUtcMonthsClamped(rng.start, index);
+    case "quarter":
+      return addUtcMonthsClamped(rng.start, index * 3);
     case "all":
       return index === 0 ? rng.start : null;
     default:

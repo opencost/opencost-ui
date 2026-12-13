@@ -395,29 +395,26 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       await page.getByLabel("Window").selectOption("24h");
       await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible();
 
-      // R10: Observe DOM mutations strictly on the allocation table <tbody> so we detect
-      // React's row-clearing commit after releaseSlow() outside test.fail().
+      // R10: Observe <main> for the CostAllocationTable empty-state/row replacement commit
+      // after releaseSlow() completes, without swallowing timeouts.
       await page.evaluate(() => {
-        (window as unknown as { __allocTbodyMutated?: boolean }).__allocTbodyMutated = false;
-        const tbody = document.querySelector("tbody");
-        if (!tbody) return;
+        (window as unknown as { __allocMainMutated?: boolean }).__allocMainMutated = false;
+        const main = document.querySelector("main") ?? document.body;
         const observer = new MutationObserver(() => {
-          (window as unknown as { __allocTbodyMutated?: boolean }).__allocTbodyMutated = true;
+          (window as unknown as { __allocMainMutated?: boolean }).__allocMainMutated = true;
           observer.disconnect();
         });
-        observer.observe(tbody, { childList: true, subtree: true });
+        observer.observe(main, { childList: true, subtree: true });
       });
 
       releaseSlow();
       const slowResp = await slowResponsePromise;
       await slowResp.finished();
-      await page
-        .waitForFunction(
-          () => (window as unknown as { __allocTbodyMutated?: boolean }).__allocTbodyMutated === true,
-          undefined,
-          { timeout: 500 },
-        )
-        .catch(() => {});
+      await page.waitForFunction(
+        () => (window as unknown as { __allocMainMutated?: boolean }).__allocMainMutated === true,
+        undefined,
+        { timeout: 5_000 },
+      );
 
       // Arm expected failure ONLY for the precise post-stale application-state assertion
       test.fail(

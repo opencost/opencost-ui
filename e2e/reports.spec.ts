@@ -213,8 +213,32 @@ test.describe("Reports catalog and lifecycle (RP-01..19)", () => {
     await expect(
       page.getByRole("heading", { name: "Namespace Cost Trend (Copy)" }),
     ).toBeVisible();
-    expect(new URL(page.url()).pathname).not.toBe("/report/report-1");
+    const copyPath = new URL(page.url()).pathname;
+    expect(copyPath).not.toBe("/report/report-1");
     await expect(page.getByText("RAM Cost by Namespace")).toBeVisible();
+
+    // RP-12 (R02): Exercise More actions menu (Create New Report, Edit Details, Delete Report) on disposable copy
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Create New Report" }).click();
+    await expect(page).toHaveURL(/\/reports$/);
+
+    await page.goto(copyPath);
+    await expect(page.getByRole("heading", { name: "Namespace Cost Trend (Copy)" })).toBeVisible();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Edit Details" }).click();
+    await expect(page).toHaveURL(/\/reports$/);
+
+    await page.goto(copyPath);
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Delete Report" }).click();
+    await expect(page).toHaveURL(/\/reports$/);
+    await expect(page.getByRole("link", { name: "Namespace Cost Trend (Copy)" })).toHaveCount(0);
+    const remainingIds = await page.evaluate(() =>
+      JSON.parse(window.localStorage.getItem("opencost-reports-v1") || "[]").map(
+        (r: { id: string }) => r.id,
+      ),
+    );
+    expect(remainingIds).not.toContain(copyPath.replace("/report/", ""));
 
     await page.goto("/report/report-1");
     await expect(page.getByText("CPU Cost by Namespace")).toBeVisible();

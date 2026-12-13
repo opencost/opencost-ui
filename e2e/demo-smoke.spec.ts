@@ -31,17 +31,23 @@ test.describe("Read-only public demo smoke", () => {
   }) => {
     let currentView = "init";
     const requestViewMap = new WeakMap<Request, string>();
+    const inFlight = new Set<Request>();
     const responses: TaggedApiResponse[] = [];
     const pendingParses: Promise<void>[] = [];
 
     page.on("request", (req: Request) => {
       if (req.url().includes("/model/")) {
         requestViewMap.set(req, currentView);
+        inFlight.add(req);
       }
+    });
+    page.on("requestfailed", (req: Request) => {
+      inFlight.delete(req);
     });
     page.on("response", (resp: Response) => {
       if (resp.url().includes("/model/")) {
-        const view = requestViewMap.get(resp.request()) ?? "unknown";
+        const req = resp.request();
+        const view = requestViewMap.get(req) ?? "unknown";
         const p = (async () => {
           let body: Record<string, unknown> | null = null;
           try {
@@ -50,12 +56,14 @@ test.describe("Read-only public demo smoke", () => {
             body = null;
           }
           responses.push({ view, url: resp.url(), status: resp.status(), body });
+          inFlight.delete(req);
         })();
         pendingParses.push(p);
       }
     });
 
-    const flushResponses = async () => {
+    const waitForViewIdle = async () => {
+      await expect.poll(() => inFlight.size, { timeout: 15_000 }).toBe(0);
       await Promise.all(pendingParses.splice(0, pendingParses.length));
     };
 
@@ -72,6 +80,7 @@ test.describe("Read-only public demo smoke", () => {
     await expect
       .poll(() => forView("home", "/model/allocation/compute").length)
       .toBeGreaterThan(0);
+    await waitForViewIdle();
     for (const r of forView("home", "/model/allocation/compute")) {
       expect(r.status, `Unexpected Home Allocation status on ${r.url}`).toBe(200);
       expect(Array.isArray(r.body?.data), `Expected Home array data on ${r.url}`).toBe(true);
@@ -89,6 +98,7 @@ test.describe("Read-only public demo smoke", () => {
     await expect
       .poll(() => forView("allocations", "/model/allocation/compute").length)
       .toBeGreaterThan(0);
+    await waitForViewIdle();
 
     const allocResps = forView("allocations", "/model/allocation/compute");
     for (const r of allocResps) {
@@ -137,15 +147,15 @@ test.describe("Read-only public demo smoke", () => {
     ).toBeVisible({ timeout: 15_000 });
     await expect
       .poll(async () => {
-        await flushResponses();
         const c = forView("cloud", "/model/cloudCost");
         return (
           c.some((r) => r.url.includes("/view/totals")) &&
-          c.some((r) => r.url.includes("/view/table"))
+          c.some((r) => r.url.includes("/view/table")) &&
+          c.some((r) => r.url.includes("/view/graph"))
         );
       })
       .toBe(true);
-    await flushResponses();
+    await waitForViewIdle();
 
     const cloudResps = forView("cloud", "/model/cloudCost");
     for (const r of cloudResps) {
@@ -179,6 +189,7 @@ test.describe("Read-only public demo smoke", () => {
     await expect
       .poll(() => forView("assets", "/model/assets").length)
       .toBeGreaterThan(0);
+    await waitForViewIdle();
 
     const assetsResps = forView("assets", "/model/assets");
     for (const r of assetsResps) {
@@ -207,15 +218,14 @@ test.describe("Read-only public demo smoke", () => {
     ).toBeVisible({ timeout: 15_000 });
     await expect
       .poll(async () => {
-        await flushResponses();
         const inf = forView("inference", "/model/inferenceCost/");
         return (
-          inf.some((r) => r.url.includes("/inferenceCost/total")) &&
+          inf.filter((r) => r.url.includes("/inferenceCost/total")).length >= 2 &&
           inf.some((r) => r.url.includes("/inferenceCost/timeseries"))
         );
       })
       .toBe(true);
-    await flushResponses();
+    await waitForViewIdle();
 
     const infResps = forView("inference", "/model/inferenceCost/");
     for (const r of infResps) {
@@ -257,12 +267,9 @@ test.describe("Read-only public demo smoke", () => {
       const emptyState = page.getByText(/No data|No allocation data/i).first();
       await expect(totalBadge.or(emptyState)).toBeVisible({ timeout: 15_000 });
       await expect
-        .poll(async () => {
-          await flushResponses();
-          return forView(viewName, "/model/allocation/compute").length;
-        })
+        .poll(() => forView(viewName, "/model/allocation/compute").length)
         .toBeGreaterThan(0);
-      await flushResponses();
+      await waitForViewIdle();
       const reportResps = forView(viewName, "/model/allocation/compute");
       for (const r of reportResps) {
         expect(r.status, `Unexpected status in ${reportName}`).toBe(200);

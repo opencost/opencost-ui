@@ -8,8 +8,8 @@
   "opencostApiPin": "ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e",
   "totalCases": 128,
   "statusSummary": {
-    "passing": 109,
-    "partial": 14,
+    "passing": 111,
+    "partial": 12,
     "unimplemented-product-gap": 2,
     "expected-failure": 2,
     "blocked-runner": 1
@@ -97,7 +97,7 @@
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "shell-e2e",
       "status": "partial",
-      "note": "Zero global axe rules disabled; per-route serious/critical violations fail except element-scoped baseline exceptions reproduced on main (6f832194). Keyboard first/last modal focus wrap, Escape dismissal, command-palette picker, and filter operability pass."
+      "note": "Zero global axe rules disabled; per-route serious/critical violations fail except element-scoped baseline exceptions reproduced on main (6f832194). Keyboard first/last modal focus wrap, Escape trigger-focus restoration, command-palette picker, and filter operability pass; collapsed filter-panel Tab exclusion is isolated as a test.fail() product regression on main."
     },
     {
       "id": "DB-01",
@@ -379,7 +379,7 @@
       "owner": "allocation-widgets-e2e",
       "status": "expected-failure",
       "expectedFailureTest": "e2e/allocation-widgets.spec.ts :: AW-12 (known product regression): late cancelled response must not clear newer table results",
-      "note": "tbody MutationObserver synchronizes setup, fresh-result checks, and React row-clearing commit before arming test.fail(): late cancelled allocation response clears newer CostAllocationTable rows on main (6f832194)."
+      "note": "<main> MutationObserver synchronizes setup, fresh-result checks, and React's table-to-empty-state replacement commit without swallowing timeouts before arming test.fail(): late cancelled allocation response clears newer CostAllocationTable rows on main (6f832194)."
     },
     {
       "id": "CH-01",
@@ -523,14 +523,12 @@
     },
     {
       "id": "RP-12",
-      "spec": "e2e/journeys.spec.ts",
-      "testTitle": "E2E-03: private allocation report with custom UTC window, 2 measures, filter suggestion, save, favorite, reload, CSV, and Save As Copy",
-      "project": "ui-contract",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-09, RP-10, RP-11, RP-13, RP-18 (R02 & R09): draft save-vs-cancel, Save As Copy, fixed-clock UTC/DST/leap-day bounds, and parsed CSV",
+      "project": "ui-contract, ui-contract-chicago",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "reports-e2e",
-      "status": "partial",
-      "unresolvedSubcases": ["Report detail More actions menu (Create New Report / Edit Details / Delete Report)"],
-      "note": "Save As Copy, Favorite persistence, and catalog Edit/Share/Delete are covered; report detail More actions menu (Create New Report / Edit Details / Delete Report) remains tracked as partial (report builder has no detail Share control)."
+      "status": "passing"
     },
     {
       "id": "RP-13",
@@ -985,11 +983,7 @@
       "project": "ui-contract, ui-contract-chicago",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "cloud-cost-e2e",
-      "status": "partial",
-      "unresolvedSubcases": [
-        "Cloud Cost report empty, malformed payload, and HTTP error recovery states"
-      ],
-      "note": "Cloud Cost report creation, autocomplete, and full parsed CSV export pass; empty/malformed/error-recovery subcases tracked as partial."
+      "status": "passing"
     },
     {
       "id": "CC-01",

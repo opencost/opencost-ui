@@ -122,5 +122,62 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       ["AWS", "100"],
       ["GCP", "50"],
     ]);
+
+    // CL-16 (R01): Cloud Cost report empty response, HTTP 500 failure, and recovery
+    let mode: "empty" | "error" | "ok" = "empty";
+    await api.install({
+      overrides: {
+        "/cloudCost/view/graph": async (_req, route) => {
+          if (mode === "empty") {
+            await route.fulfill({ status: 200, json: { code: 200, data: [] } });
+            return;
+          }
+          if (mode === "error") {
+            await route.fulfill({ status: 500, json: { code: 500, message: "Cloud backend down" } });
+            return;
+          }
+          await route.fulfill({
+            status: 200,
+            json: {
+              code: 200,
+              data: [
+                {
+                  start: "2026-12-10T00:00:00Z",
+                  end: "2026-12-11T00:00:00Z",
+                  items: [{ name: "AWS", cost: 150 }],
+                },
+              ],
+            },
+          });
+        },
+        "/cloudCost/view/table": async (_req, route) => {
+          if (mode === "empty") {
+            await route.fulfill({ status: 200, json: { code: 200, data: [] } });
+            return;
+          }
+          if (mode === "error") {
+            await route.fulfill({ status: 500, json: { code: 500, message: "Cloud backend down" } });
+            return;
+          }
+          await route.fulfill({
+            status: 200,
+            json: {
+              code: 200,
+              data: [{ name: "AWS", cost: 150, kubernetesPercent: 0.5 }],
+            },
+          });
+        },
+      },
+    });
+    await page.locator("#report-window-preset").selectOption("last7");
+    await expect(page.getByText(/No data|Total:\s*\$0\.00/i).first()).toBeVisible();
+
+    mode = "error";
+    await page.locator("#report-window-preset").selectOption("last14");
+    await expect(page.getByText(/500|failed|error/i).first()).toBeVisible();
+
+    mode = "ok";
+    await page.locator("#report-window-preset").selectOption("yesterday");
+    await expect(page.getByText("$150.00").first()).toBeVisible();
   });
 });

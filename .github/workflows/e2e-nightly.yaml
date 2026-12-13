@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       stack_mode:
-        description: "Stack mode (integration-off uses seeded Prometheus; integration-on requires external Cloud/Custom/Inference fixtures)"
+        description: "Stack mode (integration-off disables Cloud/Custom/Inference; integration-on provisions all five sources via disposable Prometheus, Athena mock, and Go gRPC Custom Cost plugin)"
         required: false
         default: "integration-off"
         type: choice
@@ -173,8 +173,8 @@ jobs:
 
             EXTRA_ARGS=(
               -v "${SEED_DIR}:/seed:ro"
+              -e CONFIG_PATH=/seed
               -e CLOUD_COST_ENABLED=true
-              -e CLOUD_COST_CONFIG_PATH=/seed/cloud-integration.json
               -e AWS_ENDPOINT_URL_ATHENA=http://e2e-athena-mock:8080
               -e CUSTOM_COST_ENABLED=true
               -e PLUGIN_EXECUTABLE_DIR=/seed/plugins/bin
@@ -195,13 +195,24 @@ jobs:
           for i in $(seq 1 60); do
             if curl -sf "http://127.0.0.1:9003/healthz" >/dev/null && \
                curl -sf "http://127.0.0.1:9003/allocation/compute?window=yesterday&aggregate=namespace&accumulate=true" >/dev/null; then
-              OPENCOST_READY=true
-              break
+              if [ "${STACK_MODE}" != "integration-on" ]; then
+                OPENCOST_READY=true
+                break
+              fi
+              CLOUD_JSON=$(curl -sf "http://127.0.0.1:9003/cloudCost?window=yesterday&aggregate=provider&accumulate=day" || true)
+              CUSTOM_JSON=$(curl -sf "http://127.0.0.1:9003/customCost/total?window=yesterday&aggregate=domain&costType=blended" || true)
+              INF_JSON=$(curl -sf "http://127.0.0.1:9003/inferenceCost/total?window=yesterday&aggregate=model_name&costBasis=allocation" || true)
+              if echo "${CLOUD_JSON}" | grep -q "AWS" && \
+                 echo "${CUSTOM_JSON}" | grep -q "seed-external" && \
+                 echo "${INF_JSON}" | grep -q "seed-llama"; then
+                OPENCOST_READY=true
+                break
+              fi
             fi
             sleep 2
           done
           if [ "${OPENCOST_READY}" != "true" ]; then
-            echo "::error::Pinned OpenCost container failed readiness check after 120s"
+            echo "::error::Pinned OpenCost container failed five-source readiness check after 120s (mode=${STACK_MODE})"
             docker logs e2e-opencost || true
             exit 1
           fi

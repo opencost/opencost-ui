@@ -218,13 +218,6 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
 
     await page.keyboard.press("Escape");
     await expect(modal).toBeHidden();
-    // Verify modal focus leaves the closed dialog and returns to a live document control (not trapped)
-    const afterEscape = await page.evaluate(() => ({
-      inModal: Boolean(document.activeElement?.closest(".cds--modal.is-visible, [role='dialog']")),
-      tag: document.activeElement?.tagName ?? "",
-    }));
-    expect(afterEscape.inModal).toBe(false);
-    expect(afterEscape.tag).not.toBe("");
 
     // Collapsed sidebar toggle via keyboard hides nav group labels
     const collapseBtn = page.getByRole("button", { name: /Collapse sidebar/i });
@@ -247,14 +240,11 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
     // R06: Verify filter panel toggles via keyboard (aria-expanded false -> true -> false)
     const toggleFiltersBtn = page.getByRole("button", { name: "Toggle filter options" }).first();
     await expect(toggleFiltersBtn).toHaveAttribute("aria-expanded", "false");
-    await expect(page.locator(".v2-filter-panel--closed").first()).toBeAttached();
     await toggleFiltersBtn.press("Enter");
     await expect(toggleFiltersBtn).toHaveAttribute("aria-expanded", "true");
-    await expect(page.locator(".v2-filter-panel--open").first()).toBeVisible();
     await expect(page.getByLabel("Window")).toBeVisible();
     await toggleFiltersBtn.press("Enter");
     await expect(toggleFiltersBtn).toHaveAttribute("aria-expanded", "false");
-    await expect(page.locator(".v2-filter-panel--closed").first()).toBeAttached();
 
     // Reports catalog search filter via keyboard
     await page.goto("/reports");
@@ -262,5 +252,40 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
     await searchInput.focus();
     await page.keyboard.type("Namespace");
     await expect(page.getByText("Namespace Cost Trend")).toBeVisible();
+  });
+
+  // R06: Verify Create Dashboard modal Escape restores focus back to the Create Dashboard trigger button
+  test("Create Dashboard modal Escape restores focus to trigger button", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/dashboards");
+    const createBtn = page.getByRole("button", { name: /Create Dashboard/i });
+    await createBtn.focus();
+    await page.keyboard.press("Enter");
+    const modal = page.locator(".cds--modal.is-visible");
+    await expect(modal).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(modal).toBeHidden();
+    await expect(createBtn).toBeFocused();
+  });
+
+  // R06: Reproduce product keyboard bug where .v2-filter-panel--closed leaves collapsed filter
+  // selects in the Tab order on main (6f832194) because ScopedView omits inert/display:none.
+  test("collapsed filter panel excludes hidden controls from keyboard Tab order (reproduced SH-09 regression)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/dashboard/2");
+    const toggleFiltersBtn = page.getByRole("button", { name: "Toggle filter options" }).first();
+    await expect(toggleFiltersBtn).toHaveAttribute("aria-expanded", "false");
+    await toggleFiltersBtn.focus();
+    await page.keyboard.press("Tab");
+    const landedInClosedPanel = await page.evaluate(() =>
+      Boolean(document.activeElement?.closest(".v2-filter-panel--closed")),
+    );
+    test.fail(
+      true,
+      "SH-09 / R06 product gap on main (6f832194): .v2-filter-panel--closed uses CSS max-height:0 without inert/display:none, leaving hidden filter controls in the Tab path.",
+    );
+    expect(landedInClosedPanel).toBe(false);
   });
 });

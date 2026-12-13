@@ -237,11 +237,11 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
       const yesterdayJson = await yesterdayResp.json();
       expect(Array.isArray(yesterdayJson?.data?.inferenceCostSets)).toBe(true);
 
-      // R18: Select the NEAREST owning widget ancestor containing both #inference-trend-window
-      // and its Carbon "Show as table" toolbar button (never an outer multi-widget container).
+      // R18: Select the stable Inference Cost Trend widget root independent of toolbar loading state
       const trendWidget = page
         .locator("#inference-trend-window")
-        .locator('xpath=ancestor::*[.//button[@aria-label="Show as table"]][1]');
+        .locator('xpath=ancestor::div[.//p[contains(text(),"Inference Cost Trend")]][1]');
+      await expect(trendWidget).toBeVisible();
       for (const [model] of entries.slice(0, 3)) {
         await expect(trendWidget.getByText(model).first()).toBeVisible();
       }
@@ -254,11 +254,13 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
       const tableRows = tableDialog.locator("tbody tr");
       const rowCount = await tableRows.count();
       expect(rowCount).toBeGreaterThan(0);
+      // Verify committed completed-UTC-day rows sum to the independent yesterday API total
       let uiTrendSum = 0;
       for (let i = 0; i < rowCount; i++) {
         const valCell = await tableRows.nth(i).locator("td").last().innerText();
         const num = Number(valCell.replace(/[$,\s]/g, ""));
-        if (Number.isFinite(num)) uiTrendSum += num;
+        expect(Number.isFinite(num), `Expected numeric value in Inference table row ${i}, got "${valCell}"`).toBe(true);
+        uiTrendSum += num;
       }
       expect(
         Math.abs(uiTrendSum - apiInfTotal),

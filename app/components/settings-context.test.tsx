@@ -37,7 +37,7 @@ describe("SettingsProvider", () => {
     expect(hydrated.current.defaultCurrency).toBe("EUR");
   });
 
-  it("recovers to USD on invalid JSON or non-object storage and throws outside provider", () => {
+  it("recovers to USD on invalid JSON or non-object storage and throws outside provider", async () => {
     storage.setItem("opencost-settings-v1", "{bad");
     const { result: badJson } = renderHook(() => useSettings(), {
       wrapper: SettingsProvider,
@@ -61,5 +61,35 @@ describe("SettingsProvider", () => {
     expect(() => renderHook(() => useSettings())).toThrow(
       "useSettings must be used within SettingsProvider",
     );
+
+    // Non-object JSON and empty currency string fall back to USD
+    storage.setItem("opencost-settings-v1", "null");
+    vi.stubGlobal("localStorage", storage);
+    const { result: nullVal } = renderHook(() => useSettings(), {
+      wrapper: SettingsProvider,
+    });
+    expect(nullVal.current.defaultCurrency).toBe("USD");
+
+    // Exercise SSR saveToStorage typeof-window guard while keeping React's own window.event check intact
+    const realWindow = globalThis.window;
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      get: () =>
+        new Error().stack?.split("\n")[2]?.includes("settings-context.tsx")
+          ? undefined
+          : realWindow,
+    });
+    try {
+      act(() => {
+        nullVal.current.setDefaultCurrency("JPY");
+      });
+    } finally {
+      Object.defineProperty(globalThis, "window", {
+        configurable: true,
+        writable: true,
+        value: realWindow,
+      });
+    }
+    expect(nullVal.current.defaultCurrency).toBe("JPY");
   });
 });

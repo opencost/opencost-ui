@@ -109,4 +109,22 @@ describe("AllocationService", () => {
     const recovered = await AllocationService.fetchAllocation("48h", "node", {});
     expect(recovered.data).toHaveLength(1);
   });
+
+  it("falls back to mock data on Network Error when VITE_REACT_APP_USE_MOCK_DATA is enabled", async () => {
+    vi.stubEnv("VITE_REACT_APP_USE_MOCK_DATA", "true");
+    vi.resetModules();
+    const freshClient = (await import("./api-client")).default;
+    const freshService = (await import("./allocation")).default;
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(freshClient, "get").mockRejectedValueOnce(new Error("Network Error"));
+
+    const fallback = await freshService.fetchAllocation("7d", "namespace", {
+      filters: [{ property: "namespace", value: "default" }],
+    });
+    expect(fallback).toHaveProperty("data");
+    expect(warnSpy).toHaveBeenCalled();
+
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
 });

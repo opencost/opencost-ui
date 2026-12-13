@@ -65,4 +65,40 @@ describe("ThemeProvider", () => {
       "useAppTheme must be used within ThemeProvider",
     );
   });
+
+  it("reads document attribute, tolerates storage read/write errors, and handles missing window/document", async () => {
+    document.documentElement.setAttribute("data-carbon-theme", "g100");
+    const { result: fromDom } = renderHook(() => useAppTheme(), {
+      wrapper: ThemeProvider,
+    });
+    expect(fromDom.current.theme).toBe("g100");
+
+    document.documentElement.removeAttribute("data-carbon-theme");
+    vi.stubGlobal("localStorage", {
+      getItem: () => {
+        throw new Error("Denied");
+      },
+      setItem: () => {
+        throw new Error("Quota");
+      },
+    });
+    const { result: brokenStorage } = renderHook(() => useAppTheme(), {
+      wrapper: ThemeProvider,
+    });
+    expect(brokenStorage.current.theme).toBe("white");
+    act(() => {
+      brokenStorage.current.setTheme("g100");
+    });
+    expect(brokenStorage.current.theme).toBe("g100");
+
+    const { renderToString } = await import("react-dom/server");
+    vi.stubGlobal("window", undefined);
+    vi.stubGlobal("document", undefined);
+    const ssrHtml = renderToString(
+      <ThemeProvider>
+        <span>ssr</span>
+      </ThemeProvider>,
+    );
+    expect(ssrHtml).toContain("ssr");
+  });
 });

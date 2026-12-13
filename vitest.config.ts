@@ -44,7 +44,25 @@ export default defineConfig({
           functions: 90,
           statements: 90,
         },
-        "app/components/inference-*.tsx": {
+        "app/components/inference-cost-widget.tsx": {
+          lines: 90,
+          branches: 90,
+          functions: 90,
+          statements: 90,
+        },
+        "app/components/inference-cost-per-million-widget.tsx": {
+          lines: 90,
+          branches: 90,
+          functions: 90,
+          statements: 90,
+        },
+        "app/components/inference-idle-widget.tsx": {
+          lines: 90,
+          branches: 90,
+          functions: 90,
+          statements: 90,
+        },
+        "app/components/inference-cost-shared.tsx": {
           lines: 90,
           branches: 90,
           functions: 90,
@@ -55,6 +73,7 @@ export default defineConfig({
         "app/lib/legacy-util.ts": { branches: 90 },
         "app/lib/share-encoding.ts": { branches: 90 },
         "app/types/report.ts": { branches: 90 },
+        "app/services/allocation.ts": { branches: 90 },
         "app/services/report-query.ts": { branches: 90 },
         "app/services/assets.ts": { branches: 90 },
         "app/services/cloud-cost.ts": { branches: 90 },
@@ -63,10 +82,9 @@ export default defineConfig({
         "app/services/report-filter-autocomplete.ts": { branches: 90 },
         "app/components/dashboard-context.tsx": { branches: 90 },
         "app/components/tutorial-wizard-context.tsx": { branches: 90 },
-        // SSR typeof-window guards leave 2 unreachable jsdom branches in these tiny contexts
-        "app/components/report-context.tsx": { branches: 88 },
-        "app/components/settings-context.tsx": { branches: 87 },
-        "app/components/theme-context.tsx": { branches: 84 },
+        "app/components/report-context.tsx": { branches: 90 },
+        "app/components/settings-context.tsx": { branches: 90 },
+        "app/components/theme-context.tsx": { branches: 90 },
         "app/components/*.tsx": {
           lines: 80,
           perFile: true,

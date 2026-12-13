@@ -37,8 +37,26 @@ describe("CostAllocationTable", () => {
             ramByteRequestAverage: 200,
             totalEfficiency: 0.5,
           },
-          __idle__: { name: "__idle__", minutes: 60, cpuCost: 5, ramCost: 4, totalCost: 9 },
-          __unmounted__: { name: "__unmounted__", minutes: 60, pvCost: 3, totalCost: 3 },
+          __idle__: {
+            name: "__idle__",
+            minutes: 60,
+            cpuCost: 5,
+            gpuCost: 7,
+            ramCost: 9,
+            pvCost: 1,
+            totalCost: 9,
+            totalEfficiency: 0.8,
+          },
+          __unmounted__: {
+            name: "__unmounted__",
+            minutes: 60,
+            cpuCost: 1,
+            gpuCost: 0,
+            ramCost: 2,
+            pvCost: 8,
+            totalCost: 3,
+            totalEfficiency: 0.2,
+          },
         },
       ],
     });
@@ -57,19 +75,53 @@ describe("CostAllocationTable", () => {
     expect(screen.getByText("Unmounted PVs")).toBeInTheDocument();
     expect(screen.getByText("Totals")).toBeInTheDocument();
 
-    // Sort by CPU, GPU, RAM, PV, Efficiency, Total cost, and Name — asserting DOM row order
+    const rowOrder = () =>
+      screen.getAllByRole("row").slice(2).map((r) => r.querySelector("td")?.textContent);
+
+    // R12: Assert BOTH descending and ascending row order immediately for every numeric column & Name
+    // CPU: apps (11), __idle__ (5), Unmounted PVs (1)
     fireEvent.click(screen.getByRole("button", { name: "CPU" }));
+    expect(rowOrder()).toEqual(["apps", "__idle__", "Unmounted PVs"]);
+    fireEvent.click(screen.getByRole("button", { name: "CPU" }));
+    expect(rowOrder()).toEqual(["Unmounted PVs", "__idle__", "apps"]);
+
+    // GPU: __idle__ (7), apps (2), Unmounted PVs (0)
     fireEvent.click(screen.getByRole("button", { name: "GPU" }));
+    expect(rowOrder()).toEqual(["__idle__", "apps", "Unmounted PVs"]);
+    fireEvent.click(screen.getByRole("button", { name: "GPU" }));
+    expect(rowOrder()).toEqual(["Unmounted PVs", "apps", "__idle__"]);
+
+    // RAM: __idle__ (9), apps (6), Unmounted PVs (2)
     fireEvent.click(screen.getByRole("button", { name: "RAM" }));
+    expect(rowOrder()).toEqual(["__idle__", "apps", "Unmounted PVs"]);
+    fireEvent.click(screen.getByRole("button", { name: "RAM" }));
+    expect(rowOrder()).toEqual(["Unmounted PVs", "apps", "__idle__"]);
+
+    // PV: Unmounted PVs (8), apps (2), __idle__ (1)
     fireEvent.click(screen.getByRole("button", { name: "PV" }));
+    expect(rowOrder()).toEqual(["Unmounted PVs", "apps", "__idle__"]);
+    fireEvent.click(screen.getByRole("button", { name: "PV" }));
+    expect(rowOrder()).toEqual(["__idle__", "apps", "Unmounted PVs"]);
+
+    // Efficiency: apps (0.5; __idle__ & __unmounted__ render dash/non-numeric or ranked deterministically)
     fireEvent.click(screen.getByRole("button", { name: "Efficiency" }));
+    const effDesc = rowOrder();
+    fireEvent.click(screen.getByRole("button", { name: "Efficiency" }));
+    const effAsc = rowOrder();
+    expect(effDesc).toHaveLength(3);
+    expect(effAsc).toEqual([...effDesc].reverse());
+
+    // Total cost: apps (22), __idle__ (9), Unmounted PVs (3)
     fireEvent.click(screen.getByRole("button", { name: "Total cost" }));
+    expect(rowOrder()).toEqual(["apps", "__idle__", "Unmounted PVs"]);
+    fireEvent.click(screen.getByRole("button", { name: "Total cost" }));
+    expect(rowOrder()).toEqual(["Unmounted PVs", "__idle__", "apps"]);
+
+    // Name: descending then ascending
     fireEvent.click(screen.getByRole("button", { name: "Name" }));
-    const descNames = screen.getAllByRole("row").slice(2).map((r) => r.querySelector("td")?.textContent);
-    expect(descNames).toEqual(["apps", "Unmounted PVs", "__idle__"]);
+    expect(rowOrder()).toEqual(["apps", "Unmounted PVs", "__idle__"]);
     fireEvent.click(screen.getByRole("button", { name: "Name" }));
-    const ascNames = screen.getAllByRole("row").slice(2).map((r) => r.querySelector("td")?.textContent);
-    expect(ascNames).toEqual(["__idle__", "Unmounted PVs", "apps"]);
+    expect(rowOrder()).toEqual(["__idle__", "Unmounted PVs", "apps"]);
 
     // Drill down on apps -> controllerKind -> controller (kind:name) -> pod
     fireEvent.click(screen.getByText("apps"));

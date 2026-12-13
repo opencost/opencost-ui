@@ -17,16 +17,16 @@ describe("CloudCostTableWidget", () => {
     vi.restoreAllMocks();
   });
 
-  it("loads service breakdown by default, sorts, paginates, drills down, and clears breadcrumbs", async () => {
-    const rows = Array.from({ length: 30 }, (_, i) => ({
-      name: `service-${String(i + 1).padStart(2, "0")}`,
-      cost: (30 - i) * 10,
-      kubernetesPercent: 0.25,
-    }));
+  it("loads service breakdown by default, sorts numeric and name columns in both directions, drills down, and clears breadcrumbs", async () => {
+    const rows = [
+      { name: "service-01", cost: 300, kubernetesPercent: 0.25 },
+      { name: "service-02", cost: 100, kubernetesPercent: 0.8 },
+      { name: "service-03", cost: -25, kubernetesPercent: 0 },
+    ];
 
     const fetchSpy = vi.spyOn(CloudCostService, "fetchCloudCostData").mockResolvedValue({
       tableRows: rows,
-      tableTotal: { cost: 4650, kubernetesPercent: 0.25 },
+      tableTotal: { cost: 375, kubernetesPercent: 0.35 },
       graphData: [],
     });
 
@@ -36,16 +36,29 @@ describe("CloudCostTableWidget", () => {
       </SettingsProvider>,
     );
 
-    // Drill down on first row -> category
     await waitFor(() => {
       expect(screen.getByText("service-01")).toBeInTheDocument();
     });
-    expect(screen.getByText("$4,650.00")).toBeInTheDocument();
+    expect(screen.getByText("$375.00")).toBeInTheDocument();
 
-    // Sort by K8s Utilization, then Name descending, then Name ascending (puts service-01 first)
+    const rowOrder = () =>
+      screen.getAllByRole("row").slice(2).map((r) => r.querySelector("td")?.textContent);
+
+    // R12: Assert both sort directions immediately for K8s Utilization, Total cost (with credit), and Name
     fireEvent.click(screen.getByRole("button", { name: "K8s Utilization" }));
+    expect(rowOrder()).toEqual(["service-02", "service-01", "service-03"]);
+    fireEvent.click(screen.getByRole("button", { name: "K8s Utilization" }));
+    expect(rowOrder()).toEqual(["service-03", "service-01", "service-02"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Total cost" }));
+    expect(rowOrder()).toEqual(["service-01", "service-02", "service-03"]);
+    fireEvent.click(screen.getByRole("button", { name: "Total cost" }));
+    expect(rowOrder()).toEqual(["service-03", "service-02", "service-01"]);
+
     fireEvent.click(screen.getByRole("button", { name: "Name" }));
+    expect(rowOrder()).toEqual(["service-03", "service-02", "service-01"]);
     fireEvent.click(screen.getByRole("button", { name: "Name" }));
+    expect(rowOrder()).toEqual(["service-01", "service-02", "service-03"]);
 
     // Drill down on service-01 -> category
     fireEvent.click(screen.getByText("service-01"));

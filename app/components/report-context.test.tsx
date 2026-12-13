@@ -102,7 +102,7 @@ describe("ReportProvider", () => {
     expect(fallback.current.reports).toHaveLength(2);
   });
 
-  it("swallows storage write errors and throws when used outside provider", () => {
+  it("swallows storage write errors and throws when used outside provider", async () => {
     vi.stubGlobal("localStorage", {
       getItem: () => null,
       setItem: () => {
@@ -118,5 +118,35 @@ describe("ReportProvider", () => {
     expect(() => renderHook(() => useReport())).toThrow(
       "useReport must be used within ReportProvider",
     );
+
+    // Empty array in storage falls back to defaults
+    storage.setItem("opencost-reports-v1", "[]");
+    vi.stubGlobal("localStorage", storage);
+    const { result: emptyArr } = renderHook(() => useReport(), {
+      wrapper: ReportProvider,
+    });
+    expect(emptyArr.current.reports).toHaveLength(2);
+
+    // Exercise SSR saveReportsToStorage typeof-window guard while keeping React's window.event intact
+    const realWindow = globalThis.window;
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      get: () =>
+        new Error().stack?.split("\n")[2]?.includes("report-context.tsx")
+          ? undefined
+          : realWindow,
+    });
+    try {
+      act(() => {
+        emptyArr.current.deleteReport("report-2");
+      });
+    } finally {
+      Object.defineProperty(globalThis, "window", {
+        configurable: true,
+        writable: true,
+        value: realWindow,
+      });
+    }
+    expect(emptyArr.current.reports).toHaveLength(1);
   });
 });

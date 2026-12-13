@@ -156,27 +156,45 @@ describe("modern routes", () => {
       </Routes>,
     );
 
-    // Search & filter dashboards
+    // Search & filter dashboards with exact row membership assertions
     const dashSearch = screen.getByPlaceholderText(/Search dashboards/i);
     fireEvent.change(dashSearch, { target: { value: "Cloud" } });
     expect(screen.getByText("Cloud Cost")).toBeInTheDocument();
+    expect(screen.queryByText("Allocations")).not.toBeInTheDocument();
     fireEvent.change(dashSearch, { target: { value: "" } });
+    expect(screen.getByText("Allocations")).toBeInTheDocument();
 
-    // Exercise catalog filter selects (tag, scope, owner)
-    for (const sel of screen.getAllByRole("combobox")) {
-      const opts = Array.from((sel as HTMLSelectElement).options ?? []);
+    // Exercise catalog filter selects (tag, scope, owner) and verify row membership changes
+    const dashSelects = screen.getAllByRole("combobox") as HTMLSelectElement[];
+    for (const sel of dashSelects) {
+      const opts = Array.from(sel.options ?? []);
       if (opts.length > 1) {
+        const beforeCount = screen.getAllByRole("row").length;
         fireEvent.change(sel, { target: { value: opts[1].value } });
+        expect(screen.getAllByRole("row").length).toBeLessThanOrEqual(beforeCount);
         fireEvent.change(sel, { target: { value: opts[0].value } });
+        expect(screen.getAllByRole("row").length).toBe(beforeCount);
       }
     }
 
-    // Share (success + clipboard failure) & delete a non-default dashboard
+    // Share (success writes /dashboards?share= + clipboard failure) & delete verifies DOM + storage removal
+    const writeSpy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     fireEvent.click(screen.getAllByRole("button", { name: "Share dashboard" })[1]);
-    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("Denied"));
+    await waitFor(() => {
+      expect(writeSpy).toHaveBeenCalledWith(expect.stringContaining("/dashboards?share="));
+    });
+    writeSpy.mockRejectedValueOnce(new Error("Denied"));
     fireEvent.click(screen.getAllByRole("button", { name: "Share dashboard" })[1]);
+    await waitFor(() => {
+      expect(screen.getByText(/copy/i)).toBeInTheDocument();
+    });
+
+    const beforeDashRows = screen.getAllByRole("row").length;
     fireEvent.click(screen.getAllByRole("button", { name: "Delete dashboard" })[1]);
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.getAllByRole("row").length).toBe(beforeDashRows - 1);
+    const savedDashboards = JSON.parse(localStorage.getItem("opencost-dashboards-v2")!) as Array<{ id: string }>;
+    expect(savedDashboards).toHaveLength(4);
     unmount();
 
     wrap(
@@ -189,20 +207,37 @@ describe("modern routes", () => {
 
     const repSearch = screen.getByPlaceholderText(/Search reports/i);
     fireEvent.change(repSearch, { target: { value: "Cluster" } });
-    expect(screen.getByText("Cluster Cost Breakdown")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("Cluster Cost Breakdown")).toBeInTheDocument();
+      expect(screen.queryByText("Namespace Cost Trend")).not.toBeInTheDocument();
+    });
     fireEvent.change(repSearch, { target: { value: "" } });
+    await waitFor(() => {
+      expect(screen.getByText("Namespace Cost Trend")).toBeInTheDocument();
+    });
 
-    for (const sel of screen.getAllByRole("combobox")) {
-      const opts = Array.from((sel as HTMLSelectElement).options ?? []);
+    for (const sel of screen.getAllByRole("combobox") as HTMLSelectElement[]) {
+      const opts = Array.from(sel.options ?? []);
       if (opts.length > 1) {
+        const beforeCount = screen.getAllByRole("row").length;
         fireEvent.change(sel, { target: { value: opts[1].value } });
+        expect(screen.getAllByRole("row").length).toBeLessThanOrEqual(beforeCount);
         fireEvent.change(sel, { target: { value: opts[0].value } });
+        expect(screen.getAllByRole("row").length).toBe(beforeCount);
       }
     }
 
+    writeSpy.mockClear();
     fireEvent.click(screen.getAllByRole("button", { name: "Share report" })[0]);
+    await waitFor(() => {
+      expect(writeSpy).toHaveBeenCalledWith(expect.stringContaining("/reports?share="));
+    });
+    const beforeRepRows = screen.getAllByRole("row").length;
     fireEvent.click(screen.getAllByRole("button", { name: "Delete report" })[0]);
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.getAllByRole("row").length).toBe(beforeRepRows - 1);
+    const savedReports = JSON.parse(localStorage.getItem("opencost-reports-v1")!) as Array<{ id: string }>;
+    expect(savedReports).toHaveLength(1);
   });
 
   it("supports ReportsList search, share import, and delete confirmation", () => {
@@ -260,11 +295,29 @@ describe("modern routes", () => {
     expect(createUrlSpy).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Export started.")).toBeInTheDocument();
 
+    // Modify draft chartType -> Save -> assert persisted query in localStorage
+    fireEvent.change(screen.getByLabelText("Chart Type"), { target: { value: "table" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByText("Report saved.")).toBeInTheDocument();
+    let storedReports = JSON.parse(localStorage.getItem("opencost-reports-v1")!) as Array<{
+      id: string;
+      name: string;
+      favorite: boolean;
+      query: { chartType: string };
+    }>;
+    expect(storedReports.find((r) => r.id === "report-1")?.query.chartType).toBe("table");
 
+    // Toggle favorite -> assert persisted favorite flag
     fireEvent.click(screen.getByRole("button", { name: /Favorite/i }));
+    storedReports = JSON.parse(localStorage.getItem("opencost-reports-v1")!);
+    expect(storedReports.find((r) => r.id === "report-1")?.favorite).toBe(true);
+
+    // Save As Copy -> assert distinct new ID created with copied config
     fireEvent.click(screen.getByRole("button", { name: "Save As Copy" }));
+    storedReports = JSON.parse(localStorage.getItem("opencost-reports-v1")!);
+    const copied = storedReports.find((r) => r.id !== "report-1" && r.name.includes("Copy"));
+    expect(copied).toBeDefined();
+    expect(copied?.query.chartType).toBe("table");
     unmount();
 
     // Error state & export before result in ReportBuilderRoute

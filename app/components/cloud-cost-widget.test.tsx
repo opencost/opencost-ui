@@ -36,8 +36,9 @@ describe("CloudCostWidget", () => {
           tableRows: [
             { name: "AWS", cost: 120, kubernetesPercent: 0.426 },
             { name: "GCP", cost: 60, kubernetesPercent: 0.1 },
+            { name: "Azure-Credit", cost: -15, kubernetesPercent: 0 },
           ],
-          tableTotal: { cost: 180, kubernetesPercent: 0.31 },
+          tableTotal: { cost: 165, kubernetesPercent: 0.31 },
           graphData: [
             {
               start: "2026-12-10T00:00:00Z",
@@ -67,7 +68,7 @@ describe("CloudCostWidget", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("$180.00")).toBeInTheDocument();
+      expect(screen.getByText("$165.00")).toBeInTheDocument();
     });
     expect(screen.getByText("43%")).toBeInTheDocument();
 
@@ -75,13 +76,24 @@ describe("CloudCostWidget", () => {
     fireEvent.click(screen.getByRole("button", { name: "Line chart" }));
     expect(screen.getByTestId("StackedAreaChart")).toBeInTheDocument();
 
-    // Sort by Name and assert exact row order
+    const rowOrder = () =>
+      screen.getAllByRole("row").slice(2).map((r) => r.querySelector("td")?.textContent);
+
+    // R12: Assert both directions immediately for Name, K8s Utilization, and Total cost (including negative credit & zero)
     fireEvent.click(screen.getByRole("button", { name: "Name" }));
-    let nameCells = screen.getAllByRole("row").slice(2).map((r) => r.querySelector("td")?.textContent);
-    expect(nameCells).toEqual(["GCP", "AWS"]);
+    expect(rowOrder()).toEqual(["GCP", "Azure-Credit", "AWS"]);
     fireEvent.click(screen.getByRole("button", { name: "Name" }));
-    nameCells = screen.getAllByRole("row").slice(2).map((r) => r.querySelector("td")?.textContent);
-    expect(nameCells).toEqual(["AWS", "GCP"]);
+    expect(rowOrder()).toEqual(["AWS", "Azure-Credit", "GCP"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "K8s Utilization" }));
+    expect(rowOrder()).toEqual(["AWS", "GCP", "Azure-Credit"]);
+    fireEvent.click(screen.getByRole("button", { name: "K8s Utilization" }));
+    expect(rowOrder()).toEqual(["Azure-Credit", "GCP", "AWS"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Total cost" }));
+    expect(rowOrder()).toEqual(["AWS", "GCP", "Azure-Credit"]);
+    fireEvent.click(screen.getByRole("button", { name: "Total cost" }));
+    expect(rowOrder()).toEqual(["Azure-Credit", "GCP", "AWS"]);
 
     // Drill down from Provider -> Service by clicking AWS
     fireEvent.click(screen.getByText("AWS"));

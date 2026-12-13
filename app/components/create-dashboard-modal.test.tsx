@@ -14,7 +14,9 @@ describe("CreateDashboardModal", () => {
     vi.unstubAllGlobals();
   });
 
-  it("validates blank name, manages trimmed deduplicated tags, and creates a dashboard", () => {
+  it("validates blank name, manages trimmed deduplicated tags, creates exact persisted dashboard, and honors Cancel", () => {
+    const storage = createMemoryStorage();
+    vi.stubGlobal("localStorage", storage);
     const onClose = vi.fn();
     const onCreated = vi.fn();
 
@@ -34,6 +36,11 @@ describe("CreateDashboardModal", () => {
       target: { value: "  Team spend  " },
     });
 
+    // Cancel must not create or persist a dashboard
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(storage.getItem("opencost-dashboards-v2")).toBeNull();
+
     const tagInput = screen.getByLabelText("Tags");
     fireEvent.change(tagInput, { target: { value: "  prod  " } });
     fireEvent.keyDown(tagInput, { key: "Enter" });
@@ -52,12 +59,18 @@ describe("CreateDashboardModal", () => {
 
     fireEvent.click(submit);
     expect(onCreated).toHaveBeenCalledTimes(1);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    const createdId = onCreated.mock.calls[0][0] as string;
+    const persisted = JSON.parse(storage.getItem("opencost-dashboards-v2")!) as Dashboard[];
+    const created = persisted.find((d) => d.id === createdId);
+    expect(created).toMatchObject({
+      name: "FinOps Board",
+      description: "Team spend",
+      tags: ["prod"],
+    });
   });
 
-  it("prefills and updates an existing dashboard in edit mode", () => {
-    const onClose = vi.fn();
-    const onUpdated = vi.fn();
+  it("prefills and updates an existing dashboard in edit mode with exact persisted payload", () => {
+    const storage = createMemoryStorage();
     const existing: Dashboard = {
       id: "dash-9",
       name: "Original",
@@ -69,6 +82,11 @@ describe("CreateDashboardModal", () => {
       updatedAt: "2026-12-01T00:00:00Z",
       owner: "You",
     };
+    storage.setItem("opencost-dashboards-v2", JSON.stringify([existing]));
+    vi.stubGlobal("localStorage", storage);
+
+    const onClose = vi.fn();
+    const onUpdated = vi.fn();
 
     render(
       <DashboardProvider>
@@ -85,9 +103,18 @@ describe("CreateDashboardModal", () => {
     fireEvent.change(screen.getByLabelText("Dashboard Name"), {
       target: { value: "Updated Name" },
     });
+    fireEvent.change(screen.getByLabelText("Description"), {
+      target: { value: "New desc" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
     expect(onUpdated).toHaveBeenCalledWith("dash-9");
     expect(onClose).toHaveBeenCalledTimes(1);
+    const persisted = JSON.parse(storage.getItem("opencost-dashboards-v2")!) as Dashboard[];
+    expect(persisted.find((d) => d.id === "dash-9")).toMatchObject({
+      name: "Updated Name",
+      description: "New desc",
+      tags: ["core"],
+    });
   });
 });

@@ -174,7 +174,7 @@ test.describe("Read-only public demo smoke", () => {
         const graphAggs = aggSet("/view/graph");
         const totalsAggs = aggSet("/view/totals");
         return (
-          c.some((r) => r.url.includes("/status")) &&
+          c.filter((r) => r.url.includes("/status")).length >= 2 &&
           tableAggs.has("provider") &&
           tableAggs.has("service") &&
           graphAggs.has("provider") &&
@@ -195,13 +195,13 @@ test.describe("Read-only public demo smoke", () => {
     >();
     const cloudGraphByAggregate = new Map<string, number>();
     const cloudTotalsByAggregate = new Map<string, number>();
-    let cloudStatusHttp: number | null = null;
+    const cloudStatusResps: number[] = [];
 
     for (const r of cloudResps) {
       expect([200, 404, 501], `Unexpected Cloud Cost status on ${r.url}`).toContain(r.status);
       const agg = new URL(r.url).searchParams.get("aggregate") ?? "provider";
       if (r.url.includes("/status")) {
-        cloudStatusHttp = r.status;
+        cloudStatusResps.push(r.status);
       }
       if (r.status === 200) {
         if (r.url.includes("/view/table")) {
@@ -256,6 +256,14 @@ test.describe("Read-only public demo smoke", () => {
       .locator(".v2-widget-card")
       .filter({ hasText: "Cloud Costs Table" })
       .first();
+    // Retain every /cloudCost/status outcome across both consumers and reject mixed/unassignable status sets.
+    expect(cloudStatusResps.length).toBeGreaterThanOrEqual(2);
+    expect(
+      new Set(cloudStatusResps).size,
+      `Mixed /cloudCost/status outcomes across Cloud consumers: ${cloudStatusResps.join(",")}`,
+    ).toBe(1);
+    const allStatusOk = cloudStatusResps.every((s) => s === 200);
+
     const cloudConsumers = [
       {
         agg: "provider",
@@ -264,7 +272,7 @@ test.describe("Read-only public demo smoke", () => {
           cloudTableByAggregate.get("provider")?.status === 200 &&
           cloudGraphByAggregate.get("provider") === 200 &&
           cloudTotalsByAggregate.get("provider") === 200 &&
-          cloudStatusHttp === 200,
+          allStatusOk,
       },
       {
         agg: "service",
@@ -273,7 +281,7 @@ test.describe("Read-only public demo smoke", () => {
           cloudTableByAggregate.get("service")?.status === 200 &&
           cloudGraphByAggregate.get("service") === 200 &&
           cloudTotalsByAggregate.get("service") === 200 &&
-          cloudStatusHttp === 200,
+          allStatusOk,
       },
     ];
     const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -292,8 +300,8 @@ test.describe("Read-only public demo smoke", () => {
         });
         await expect(owningDataRows.first()).toBeVisible();
         if (expectedName) {
-          await expect(owningDataRows.first().getByRole("cell").first()).toContainText(
-            expectedName,
+          await expect(owningDataRows.first().getByRole("cell").first()).toHaveText(
+            new RegExp(`^\\s*${escapeRegExp(expectedName)}\\s*$`),
           );
         }
         await expect(

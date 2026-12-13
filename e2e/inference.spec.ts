@@ -211,11 +211,18 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
       await expect(trendMetric).toHaveValue(metric);
     }
 
+    const rateWidget = page.getByTestId("inference-cost-per-million");
+    const idleRanking = page.getByTestId("inference-idle-ranking");
+    // Sibling-selection isolation: changing Trend controls must not alter sibling Rate or Idle widgets
+    await expect(rateWidget).toContainText("mistral-7b");
+    await expect(rateWidget).toContainText("$12.000");
+    await expect(idleRanking).toContainText("mistral-7b");
+    await expect(idleRanking).toContainText("$120.00 of $240.00");
+
     // Expand Cost per 1M Tokens filters and verify all 3 Tokens modes produce distinct rates
     const filterButtons = page.getByRole("button", { name: "Toggle filter options" });
     await filterButtons.nth(1).click();
     const tokensMetric = page.locator("select[id*='cost-per-million'][id*='metric'], select[id*='cpm'][id*='metric']").first();
-    const rateWidget = page.getByTestId("inference-cost-per-million");
     await expect(rateWidget).toContainText("$12.000");
 
     if (await tokensMetric.count()) {
@@ -279,13 +286,17 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
       await expect(rateWidget).toContainText(expectedKey);
     }
 
+    // Sibling-selection isolation: changing Rate widget controls must not alter Trend or Idle widgets
+    await expect(trendCard.getByText("mistral-7b").first()).toBeVisible();
+    await expect(idleRanking).toContainText("mistral-7b");
+    await expect(idleRanking).toContainText("$120.00 of $240.00");
+
     // Exercise AI Inference Idle Cost widget all 8 windows, all 3 groupings, sort, and order controls
     await filterButtons.nth(2).click();
     const idleWin = page.locator("#inference-idle-window");
     const idleAgg = page.locator("#inference-idle-aggregate");
     const idleSort = page.getByLabel("Sort by").first();
     const idleOrder = page.getByLabel("Order").first();
-    const idleRanking = page.getByTestId("inference-idle-ranking");
     const idleItems = idleRanking.locator("li");
     await expect(idleItems.first()).toContainText("mistral-7b");
     for (const [win, expectedKey, mult] of [
@@ -349,6 +360,10 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
     await idleSort.selectOption("idleFraction");
     await idleOrder.selectOption("desc");
     await expect(idleItems.first()).toContainText("llama-3-70b");
+    // Sibling-selection isolation: changing Idle widget controls must not alter Trend or Rate widgets
+    await expect(trendCard.getByText("mistral-7b").first()).toBeVisible();
+    await expect(rateWidget).toContainText("mistral-7b");
+    await expect(rateWidget).toContainText("$12.000");
   });
 
   test("IN-06: HTTP 501 disabled, 504 timeout, and 500 error recovery display exact messages", async ({

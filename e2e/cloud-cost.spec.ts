@@ -33,12 +33,20 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       ).toBe(true);
     }
 
-    // All 6 Breakdowns + Date ranges with discriminating rendered rows (R04)
+    // All 6 Breakdowns + Date ranges (all 8 including return to 7d) with metric-scaled costs (R04)
+    const metricCostMap: Record<string, number> = {
+      ListCost: 150,
+      InvoicedCost: 120,
+      AmortizedCost: 110,
+      AmortizedNetCost: 100,
+    };
     await api.install({
       overrides: {
         "/cloudCost/view/table": async (req, route) => {
           const agg = req.params.aggregate || "provider";
           const win = req.params.window || "7d";
+          const metric = req.params.costMetric || "AmortizedNetCost";
+          const cost = metricCostMap[metric] ?? 100;
           if (agg === "item") {
             await route.fulfill({
               status: 200,
@@ -62,7 +70,7 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
             json: {
               code: 200,
               data: [
-                { name: `cloud-${agg}-${win}`, cost: 120, kubernetesPercent: 0.4 },
+                { name: `cloud-${agg}-${win}`, cost, kubernetesPercent: 0.4 },
               ],
             },
           });
@@ -73,6 +81,11 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       await page.getByLabel("Date range").first().selectOption(win);
       await expect(page.getByText(`cloud-provider-${win}`).first()).toBeVisible();
     }
+    // Return combined widget to 7d (served from cache with initial AWS row)
+    await page.getByLabel("Date range").first().selectOption("7d");
+    await expect(page.getByText("AWS").first()).toBeVisible();
+    await expect(page.getByText("cloud-provider-lastweek")).toHaveCount(0);
+    await page.getByLabel("Date range").first().selectOption("lastweek");
     for (const agg of ["accountID", "invoiceEntityID", "service", "category", "provider"]) {
       await page.getByLabel("Breakdown").first().selectOption(agg);
       await expect(page.getByText(`cloud-${agg}-lastweek`).first()).toBeVisible();
@@ -87,8 +100,9 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       .toBe(true);
     await page.keyboard.press("Escape");
 
-    // Standalone Cloud Costs Table widget (second widget on /dashboard/3) full Date range,
-    // Breakdown (all 6), and Cost metric (all 4) matrix with owning rows (CL-11)
+    // Standalone Cloud Costs Table widget (second widget on /dashboard/3): all 8 Date ranges
+    // (including 7d return), all 6 Breakdowns, and all 4 Cost Metrics with discriminating amounts
+    // and full joined-endpoint decoded parameter verification.
     const standaloneCard = page
       .locator(".v2-widget-card")
       .filter({ hasText: "Cloud Costs Table" })
@@ -99,16 +113,26 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       await standaloneCard.getByLabel("Date range").selectOption(win);
       await expect(standaloneCard.getByText(`cloud-service-${win}`).first()).toBeVisible();
       if (win !== "lastweek") {
-        expect(
-          api.requests.some(
+        for (const ep of ["/cloudCost/view/table", "/cloudCost/view/graph", "/cloudCost/view/totals"]) {
+          const match = api.requests.find(
             (r) =>
-              r.path === "/cloudCost/view/table" &&
+              r.path === ep &&
               r.params.aggregate === "service" &&
               r.params.window === win,
-          ),
-        ).toBe(true);
+          );
+          expect(match, `Missing ${ep} for window=${win}`).toBeDefined();
+          expect(match!.params.metrics).toBeUndefined();
+          expect(match!.params.includeIdle).toBeUndefined();
+          expect(match!.params.includeUnallocated).toBeUndefined();
+        }
+        expect(api.requests.some((r) => r.path === "/cloudCost/status")).toBe(true);
       }
     }
+    // Return standalone widget to 7d (served from cache with initial AWS row)
+    await standaloneCard.getByLabel("Date range").selectOption("7d");
+    await expect(standaloneCard.getByText("AWS").first()).toBeVisible();
+    await expect(standaloneCard.getByText("cloud-service-lastweek")).toHaveCount(0);
+    await standaloneCard.getByLabel("Date range").selectOption("lastweek");
     for (const agg of ["provider", "accountID", "invoiceEntityID", "category", "service"]) {
       await standaloneCard.getByLabel("Breakdown").selectOption(agg);
       await expect(standaloneCard.getByText(`cloud-${agg}-lastweek`).first()).toBeVisible();
@@ -118,21 +142,85 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
     await expect(standaloneCard.getByText("web-prod-1").first()).toBeVisible();
     await standaloneCard.getByLabel("Breakdown").selectOption("service");
     await standaloneCard.getByLabel("Date range").selectOption("14d");
-    for (const metric of ["ListCost", "InvoicedCost", "AmortizedCost", "AmortizedNetCost"]) {
+    for (const [metric, expectedAmount] of [
+      ["ListCost", "$150.00"],
+      ["InvoicedCost", "$120.00"],
+      ["AmortizedCost", "$110.00"],
+      ["AmortizedNetCost", "$100.00"],
+    ] as const) {
       api.clear();
       await standaloneCard.getByLabel("Cost metric").selectOption(metric);
-      await expect(standaloneCard.getByText("cloud-service-14d").first()).toBeVisible();
+      const owningRow = standaloneCard
+        .locator("tbody tr")
+        .filter({ hasText: "cloud-service-14d" })
+        .first();
+      await expect(owningRow).toBeVisible();
+      await expect(
+        owningRow.getByRole("cell", { name: expectedAmount, exact: true }),
+      ).toBeVisible();
       if (metric !== "AmortizedNetCost") {
-        expect(
-          api.requests.some(
-            (r) =>
-              r.path === "/cloudCost/view/table" &&
-              r.params.costMetric === metric &&
-              r.params.window === "14d",
-          ),
-        ).toBe(true);
+        for (const ep of ["/cloudCost/view/table", "/cloudCost/view/graph", "/cloudCost/view/totals"]) {
+          expect(
+            api.requests.some(
+              (r) =>
+                r.path === ep &&
+                r.params.costMetric === metric &&
+                r.params.window === "14d",
+            ),
+            `Missing ${ep} for costMetric=${metric}`,
+          ).toBe(true);
+        }
       }
     }
+
+    // CL-10: Delayed out-of-order widget query lifecycle — latest selection (24h) must win over
+    // slow earlier selection (48h) on standalone Cloud Costs Table widget
+    let releaseSlow48h: (() => void) | null = null;
+    const slow48hGate = new Promise<void>((resolve) => {
+      releaseSlow48h = resolve;
+    });
+    let markSlow48hArrived: (() => void) | null = null;
+    const slow48hArrived = new Promise<void>((resolve) => {
+      markSlow48hArrived = resolve;
+    });
+    await api.install({
+      overrides: {
+        "/cloudCost/view/table": async (req, route) => {
+          if (req.params.window === "48h" && req.params.costMetric === "ListCost") {
+            markSlow48hArrived?.();
+            await slow48hGate;
+            await route.fulfill({
+              status: 200,
+              json: {
+                code: 200,
+                data: [{ name: "stale-48h-row", cost: 999, kubernetesPercent: 0.1 }],
+              },
+            });
+            return;
+          }
+          await route.fulfill({
+            status: 200,
+            json: {
+              code: 200,
+              data: [{ name: `fresh-${req.params.window}-row`, cost: 125, kubernetesPercent: 0.5 }],
+            },
+          });
+        },
+      },
+    });
+    await standaloneCard.getByLabel("Cost metric").selectOption("ListCost");
+    await standaloneCard.getByLabel("Date range").selectOption("48h");
+    await slow48hArrived;
+    await standaloneCard.getByLabel("Date range").selectOption("24h");
+    await expect(standaloneCard.getByText("fresh-24h-row").first()).toBeVisible();
+    await expect(standaloneCard.getByRole("cell", { name: "$125.00", exact: true })).toBeVisible();
+    const slowRespDone = page.waitForResponse(
+      (r) => r.url().includes("/cloudCost/view/table") && r.url().includes("window=48h"),
+    );
+    releaseSlow48h?.();
+    await slowRespDone;
+    await expect(standaloneCard.getByText("fresh-24h-row").first()).toBeVisible();
+    await expect(standaloneCard.getByText("stale-48h-row")).toHaveCount(0);
 
     // Independent /cloudCost/view/totals HTTP 500 (siblings 200) -> recovery -> independent /cloudCost/status HTTP 500
     let failTotals = true;
@@ -196,18 +284,74 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
     await Promise.all([totalsOkPhase3, statusOkPhase3]);
     await expect(page.getByText("$175.00").first()).toBeVisible();
 
-    // CL-10: CostSummaryCards on Home (/) Cloud Cost card failure fallback ($0.00) and recovery ($175.00)
+    // CL-11: Matching-window Cloud summary comparison on Home (/) while another source (/allocation/compute) fails,
+    // plus independent Cloud totals failure fallback ($0.00 while Allocation $41.00 remains healthy) and recovery ($175.00).
+    let failAlloc = true;
+    await api.install({
+      overrides: {
+        "/allocation/compute": async (_req, route) => {
+          if (failAlloc) {
+            await route.fulfill({ status: 500, json: { code: 500, message: "Allocation down" } });
+            return;
+          }
+          await route.fallback();
+        },
+        "/cloudCost/view/totals": async (_req, route) => {
+          if (failTotals) {
+            await route.fulfill({ status: 500, json: { code: 500, message: "Totals down" } });
+            return;
+          }
+          await route.fulfill({
+            status: 200,
+            json: { code: 200, data: { combined: { cost: 175, kubernetesPercent: 0.5 } } },
+          });
+        },
+      },
+    });
+    failTotals = false;
+    const homeAllocErr = page.waitForResponse(
+      (r) => r.url().includes("/allocation/compute") && r.status() === 500,
+    );
+    const homeCloudOkWithAllocFail = page.waitForResponse(
+      (r) =>
+        r.url().includes("/cloudCost/view/totals") &&
+        r.url().includes("window=7d") &&
+        r.status() === 200,
+    );
+    await page.goto("/");
+    await Promise.all([homeAllocErr, homeCloudOkWithAllocFail]);
+    const cloudSummaryCard = page.locator(".metric-card").filter({ hasText: "Cloud Cost" }).first();
+    await expect(cloudSummaryCard).toBeVisible();
+    await expect(cloudSummaryCard).toContainText("$175.00");
+    await expect(
+      page.locator(".metric-card").filter({ hasText: /Total Cost|Cluster/i }).first(),
+    ).toContainText("$0.00");
+
+    // Independent Cloud failure while Allocation is healthy (remove /allocation/compute override so default $41 fixture serves)
     failTotals = true;
+    await api.install({
+      overrides: {
+        "/cloudCost/view/totals": async (_req, route) => {
+          if (failTotals) {
+            await route.fulfill({ status: 500, json: { code: 500, message: "Totals down" } });
+            return;
+          }
+          await route.fulfill({
+            status: 200,
+            json: { code: 200, data: { combined: { cost: 175, kubernetesPercent: 0.5 } } },
+          });
+        },
+      },
+    });
     const homeTotalsErr = page.waitForResponse(
       (r) => r.url().includes("/cloudCost/view/totals") && r.status() === 500,
     );
-    await page.goto("/");
+    await page.reload();
     await homeTotalsErr;
-    const cloudSummaryCard = page.locator(".metric-card").filter({ hasText: "Cloud Cost" }).first();
-    await expect(cloudSummaryCard).toBeVisible();
     await expect(cloudSummaryCard).toContainText("$0.00");
-    // Allocation summary card remains healthy during independent Cloud failure
-    await expect(page.locator(".metric-card").filter({ hasText: /Total Cost|Cluster/i }).first()).toContainText("$41.00");
+    await expect(
+      page.locator(".metric-card").filter({ hasText: /Total Cost|Cluster/i }).first(),
+    ).toContainText("$41.00");
 
     failTotals = false;
     const homeTotalsOk = page.waitForResponse(
@@ -285,13 +429,16 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       api.clear();
       await page.locator("#report-cloud-grouping").selectOption(agg);
       await expect(page.getByRole("cell", { name: `report-${agg}-AmortizedNetCost-day` })).toBeVisible();
-      const matching = api.requests.find(
-        (r) => r.path === "/cloudCost/view/table" && r.params.aggregate === agg,
-      );
-      expect(matching).toBeDefined();
-      expect(matching!.params.metrics).toBeUndefined();
-      expect(matching!.params.includeIdle).toBeUndefined();
-      expect(matching!.params.includeUnallocated).toBeUndefined();
+      for (const ep of ["/cloudCost/view/table", "/cloudCost/view/graph", "/cloudCost/view/totals"]) {
+        const matching = api.requests.find(
+          (r) => r.path === ep && r.params.aggregate === agg,
+        );
+        expect(matching, `Missing ${ep} for aggregate=${agg}`).toBeDefined();
+        expect(matching!.params.metrics).toBeUndefined();
+        expect(matching!.params.includeIdle).toBeUndefined();
+        expect(matching!.params.includeUnallocated).toBeUndefined();
+      }
+      expect(api.requests.some((r) => r.path === "/cloudCost/status")).toBe(true);
     }
     // Item grouping queries /cloudCost directly (not /cloudCost/view/table) and renders item rows
     api.clear();

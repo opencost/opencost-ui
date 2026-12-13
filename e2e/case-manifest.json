@@ -906,7 +906,7 @@
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "cloud-cost-e2e",
       "status": "passing",
-      "note": "Home CostSummaryCards Cloud Cost card independent /cloudCost/view/totals HTTP 500 fallback ($0.00 while Allocation $41.00 remains healthy) and recovery ($175.00), plus /dashboard/3 totals/status 500 failure and recovery."
+      "note": "Delayed out-of-order Cloud Costs Table widget query lifecycle verified: latest 24h selection ($125.00 / fresh-24h-row) wins after slow 48h ($999.00 / stale-48h-row) resolves, plus /dashboard/3 independent totals/status 500 failure and recovery."
     },
     {
       "id": "CL-11",
@@ -916,7 +916,7 @@
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "cloud-cost-e2e",
       "status": "passing",
-      "note": "Standalone Cloud Costs Table widget (.v2-widget-card) full Date range (7 windows), Breakdown (all 6 including item), and Cost metric (all 4) matrix with decoded query params and owning rows on /dashboard/3."
+      "note": "Matching-window (7d) Home CostSummaryCards Cloud Cost card ($175.00) verified while /allocation/compute fails with HTTP 500 ($0.00 Allocation fallback), plus independent Cloud 500 fallback/recovery and full standalone Cloud Costs Table 8-window/6-breakdown/4-metric matrix."
     },
     {
       "id": "CL-12",

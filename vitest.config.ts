@@ -16,13 +16,54 @@ export default defineConfig({
     css: false,
     coverage: {
       provider: "v8",
-      include: [
-        "app/lib/inference-cost.ts",
-        "app/services/inference-cost.ts",
-        "app/components/inference-*.tsx",
+      include: ["app/**/*.{ts,tsx,js,jsx}"],
+      exclude: [
+        "app/**/*.test.*",
+        "app/test/**",
+        "app/**/*.d.ts",
+        "app/routes.ts",
+        "app/components/legacy/**",
+        "app/routes/legacy/**",
+        "app/util/legacy-router-shim.ts",
       ],
-      reporter: ["text", "html"],
-      thresholds: { lines: 90, branches: 90, functions: 90, statements: 90 },
+      reporter: ["text", "html", "json-summary", "lcov"],
+      thresholds: {
+        lines: 80,
+        branches: 80,
+        functions: 80,
+        statements: 80,
+        "app/lib/inference-cost.ts": {
+          lines: 90,
+          branches: 90,
+          functions: 90,
+          statements: 90,
+        },
+        "app/services/inference-cost.ts": {
+          lines: 90,
+          branches: 90,
+          functions: 90,
+          statements: 90,
+        },
+        "app/components/inference-*.tsx": {
+          lines: 90,
+          branches: 90,
+          functions: 90,
+          statements: 90,
+        },
+        "app/lib/{report-window-range,assets-api,legacy-util,share-encoding}.ts": {
+          branches: 90,
+        },
+        "app/types/report.ts": {
+          branches: 90,
+        },
+        "app/services/report-query.ts": {
+          branches: 90,
+        },
+        "app/components/*.tsx": {
+          lines: 80,
+          perFile: true,
+        },
+      },
     },
   },
 });

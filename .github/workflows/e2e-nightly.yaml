@@ -82,6 +82,12 @@ jobs:
       - name: Build production UI
         run: npm run build
 
+      - name: Install Go toolchain for disposable Custom Cost plugin (integration-on)
+        if: matrix.stack_mode == 'integration-on'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: e2e/stack/custom-cost-plugin/go.mod
+
       - name: Provision disposable seeded Prometheus and pinned OpenCost stack
         run: |
           set -euo pipefail
@@ -94,7 +100,7 @@ jobs:
           docker network create opencost-e2e-net
 
           # Seed completed-UTC-day TSDB blocks (Kubernetes Allocation, Assets, and
-          # vLLM Inference GPU/token metrics) using pinned Prometheus promtool
+          # model-labelled vLLM Inference GPU/token metrics) using pinned Prometheus promtool
           # with explicit unprivileged runner UID/GID so mounted TSDB stays writable (R21).
           docker run --rm --user "$(id -u):$(id -g)" --entrypoint /bin/promtool \
             -v "${SEED_DIR}:/seed:ro" \
@@ -125,24 +131,54 @@ jobs:
             exit 1
           fi
 
-          # Pinned opencost:1.121.5 capability boundary (R08):
-          # - Allocation, Infra Assets, and AI Inference Costs (vLLM Prometheus metrics)
-          #   are fully self-contained and seeded via disposable Prometheus TSDB.
-          # - Cloud Cost requires external cloud billing export buckets (AWS CUR / GCP BQ /
-          #   Azure Storage) and Custom/External Cost requires external gRPC plugin binaries,
-          #   neither of which can be provisioned without external cloud credentials/plugins
-          #   in secret-free CI. Therefore integration-on enables INFERENCE_COST_ENABLED=true
-          #   against the seeded vLLM GPU/token TSDB while keeping unprovisioned external
-          #   cloud/plugin sources explicitly disabled unless external fixture mounts are supplied.
-          EXTRA_ENV=(
+          # R08 five-source disposable stack provisioning:
+          # - integration-off: disables Cloud, Custom/External, and Inference explicitly.
+          # - integration-on: provisions ALL FIVE positive sources credential-free:
+          #   1. Allocation & 2. Infra Assets & 3. AI Inference via seeded Prometheus TSDB
+          #   4. Cloud Cost via disposable Athena JSON-RPC server (e2e/stack/athena-mock.mjs)
+          #      routed through AWS_ENDPOINT_URL_ATHENA + /seed/cloud-integration.json
+          #   5. External/Custom Cost via disposable local Go gRPC plugin
+          #      (e2e/stack/custom-cost-plugin -> /seed/plugins/bin/seed.ocplugin.linux.amd64)
+          EXTRA_ARGS=(
             -e CLOUD_COST_ENABLED=false
             -e CUSTOM_COST_ENABLED=false
             -e INFERENCE_COST_ENABLED=false
           )
           if [ "${STACK_MODE}" = "integration-on" ]; then
-            EXTRA_ENV=(
-              -e CLOUD_COST_ENABLED=false
-              -e CUSTOM_COST_ENABLED=false
+            (
+              cd e2e/stack/custom-cost-plugin
+              CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "${SEED_DIR}/plugins/bin/seed.ocplugin.linux.amd64" .
+            )
+            chmod +x "${SEED_DIR}/plugins/bin/seed.ocplugin.linux.amd64"
+
+            docker run -d --name e2e-athena-mock --network opencost-e2e-net \
+              -p 8080:8080 \
+              -v "${GITHUB_WORKSPACE}/e2e/stack/athena-mock.mjs:/app/athena-mock.mjs:ro" \
+              node:22-alpine \
+              node /app/athena-mock.mjs
+
+            ATHENA_READY=false
+            for i in $(seq 1 30); do
+              if curl -sf http://127.0.0.1:8080/healthz >/dev/null; then
+                ATHENA_READY=true
+                break
+              fi
+              sleep 1
+            done
+            if [ "${ATHENA_READY}" != "true" ]; then
+              echo "::error::Disposable Athena mock failed readiness check after 30s"
+              docker logs e2e-athena-mock || true
+              exit 1
+            fi
+
+            EXTRA_ARGS=(
+              -v "${SEED_DIR}:/seed:ro"
+              -e CLOUD_COST_ENABLED=true
+              -e CLOUD_COST_CONFIG_PATH=/seed/cloud-integration.json
+              -e AWS_ENDPOINT_URL_ATHENA=http://e2e-athena-mock:8080
+              -e CUSTOM_COST_ENABLED=true
+              -e PLUGIN_EXECUTABLE_DIR=/seed/plugins/bin
+              -e PLUGIN_CONFIG_DIR=/seed/plugins/config
               -e INFERENCE_COST_ENABLED=true
             )
           fi
@@ -151,7 +187,7 @@ jobs:
             -p 9003:9003 \
             -e PROMETHEUS_SERVER_ENDPOINT=http://e2e-prometheus:9090 \
             -e CLOUD_PROVIDER_API_KEY="" \
-            "${EXTRA_ENV[@]}" \
+            "${EXTRA_ARGS[@]}" \
             ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e
 
           OPENCOST_READY=false
@@ -174,14 +210,14 @@ jobs:
           OPENCOST_API_URL: http://127.0.0.1:9003
           OPENCOST_STACK_MODE: ${{ matrix.stack_mode }}
           OPENCOST_INFERENCE_ENABLED: ${{ matrix.stack_mode == 'integration-on' && 'true' || 'false' }}
-          OPENCOST_CLOUD_ENABLED: "false"
-          OPENCOST_EXTERNAL_ENABLED: "false"
+          OPENCOST_CLOUD_ENABLED: ${{ matrix.stack_mode == 'integration-on' && 'true' || 'false' }}
+          OPENCOST_EXTERNAL_ENABLED: ${{ matrix.stack_mode == 'integration-on' && 'true' || 'false' }}
         run: npm run test:e2e:stack
 
       - name: Tear down disposable stack containers
         if: always()
         run: |
-          docker rm -f e2e-opencost e2e-prometheus || true
+          docker rm -f e2e-opencost e2e-athena-mock e2e-prometheus || true
           docker network rm opencost-e2e-net || true
 
       - name: Upload stack diagnostics

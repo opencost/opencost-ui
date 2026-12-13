@@ -92,4 +92,48 @@ fs.writeFileSync(
   "utf8",
 );
 
-console.log(`Generated seeded OpenMetrics at ${metricsPath} (${samples} steps)`);
+// Disposable AWS Athena Cloud Cost integration config (routed via AWS_ENDPOINT_URL_ATHENA
+// to local e2e/stack/athena-mock.mjs with zero real cloud credentials).
+const cloudIntegrationPath = path.join(outDir, "cloud-integration.json");
+fs.writeFileSync(
+  cloudIntegrationPath,
+  JSON.stringify(
+    {
+      aws: {
+        athena: [
+          {
+            bucket: "s3://seed-athena-results",
+            region: "us-east-1",
+            database: "seed_cur_db",
+            table: "seed_cur_table",
+            workgroup: "primary",
+            account: "111122223333",
+            authorizer: {
+              authorizerType: "AWSAccessKey",
+              id: "SEED_DISPOSABLE_KEY_ID",
+              secret: "SEED_DISPOSABLE_SECRET_KEY",
+            },
+          },
+        ],
+      },
+    },
+    null,
+    2,
+  ) + "\n",
+  "utf8",
+);
+
+// Disposable Custom Cost plugin config directory (pairs with plugins/bin/seed.ocplugin.linux.amd64)
+const pluginConfigDir = path.join(outDir, "plugins", "config");
+const pluginBinDir = path.join(outDir, "plugins", "bin");
+fs.mkdirSync(pluginConfigDir, { recursive: true });
+fs.mkdirSync(pluginBinDir, { recursive: true });
+fs.writeFileSync(
+  path.join(pluginConfigDir, "seed_config.json"),
+  JSON.stringify({ domain: "seed-external" }, null, 2) + "\n",
+  "utf8",
+);
+
+console.log(
+  `Generated seeded OpenMetrics, cloud-integration.json, and plugin config at ${outDir} (${samples} steps)`,
+);

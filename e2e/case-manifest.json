@@ -1232,7 +1232,7 @@
       "fixtureProvenance": "e2e/stack/generate-seed.mjs + prom/prometheus:v2.55.1 + pinned opencost:1.121.5",
       "owner": "stack-e2e",
       "status": "blocked-runner",
-      "note": "Scheduled integration-off and integration-on matrix in .github/workflows/e2e-nightly.yaml reconciles Allocation, Infra Assets, and vLLM Inference (integration-on) over completed UTC day against seeded Prometheus TSDB; Cloud Cost and Custom Cost remain explicitly disabled in secret-free CI because pinned opencost:1.121.5 requires external cloud billing buckets or gRPC plugin binaries. Local workstation Docker socket is permission-denied; executes in CI."
+      "note": "Scheduled integration-off and integration-on matrix in .github/workflows/e2e-nightly.yaml provisions all five positive sources credential-free over completed UTC day (Allocation, Infra Assets, and model-labelled vLLM Inference via seeded Prometheus TSDB; Cloud Cost via disposable Athena JSON-RPC mock e2e/stack/athena-mock.mjs; External/Custom Cost via disposable Go gRPC plugin e2e/stack/custom-cost-plugin) plus strict disabled verification in integration-off. Local workstation Docker socket is permission-denied; executes in CI."
     }
   ]
 }

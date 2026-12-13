@@ -9,6 +9,7 @@
     "build:all": "npm run build && npm run build:legacy",
     "dev": "react-router dev",
     "legacy": "VITE_LEGACY_MODE=true react-router dev",
+    "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
     "start": "serve build/client -s",
     "test": "vitest run",
     "test:watch": "vitest",

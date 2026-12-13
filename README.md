@@ -48,20 +48,13 @@ Server running at http://localhost:1234
 ✨ Built in 772ms
 ```
 
-In addition, similar behavior can be replicated with the docker container:
-
-```sh
-$ docker run -e BASE_URL_OVERRIDE=test -p 9091:9090 -d opencost-ui:latest
-$ curl localhost:9091
-<html gibberish>
-```
-
 ## Overriding the Base API URL
 
-For some use cases such as the case of [OpenCost deployed behind an ingress controller](https://github.com/opencost/opencost/issues/1677), it is useful to override the `BASE_URL` variable responsible for requests sent from the UI to the API. This means that instead of sending requests to `<domain>/model/allocation/compute/etc`, requests can be sent to `<domain>/{BASE_URL_OVERRIDE}/allocation/compute/etc`. To do this, supply the environment variable `BASE_URL_OVERRIDE` to the docker image.
+For some use cases such as the case of [OpenCost deployed behind an ingress controller](https://github.com/opencost/opencost/issues/1677), it is useful to change the path that the UI sends API requests to. This means that instead of sending requests to `<domain>/model/allocation/compute/etc`, requests can be sent to `<domain>/anything/allocation/compute/etc`. The UI reads this path at build time from the `vite_base_api_url` build argument, and nginx proxies it to the API using the `BASE_URL` environment variable, so set both to the same value:
 
 ```sh
-$ docker run -p 9091:9090 -e BASE_URL_OVERRIDE=anything -d opencost-ui:latest
+$ docker build --build-arg vite_base_api_url=/anything --tag opencost-ui:latest .
+$ docker run -p 9091:9090 -e BASE_URL=/anything -d opencost-ui:latest
 ```
 
 ## Overriding the Base UI URL Path

@@ -1,4 +1,4 @@
-FROM node:20-alpine AS builder
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS builder
 WORKDIR /opt/ui
 ADD package*.json ./
 RUN npm install
@@ -18,7 +18,10 @@ RUN test -f /opt/standard/index.html && test -f /opt/ui/build/client/index.html 
     test -d /opt/standard/assets && test -d /opt/ui/build/client/assets && \
     echo "Both builds OK" && ls -la /opt/standard/ && ls -la /opt/ui/build/client/
 
-FROM nginx:alpine
+# Minimal nginx image (alpine-slim), pinned by digest; Dependabot updates it.
+# It keeps a shell because docker-entrypoint.sh renders the nginx config
+# from environment variables at start (see that script).
+FROM nginx:1.31-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865
 
 RUN apk --no-cache upgrade
 
@@ -54,7 +57,6 @@ COPY ./docker-entrypoint.sh /usr/local/bin/
 RUN rm -rf /etc/nginx/conf.d/default.conf
 
 RUN adduser 1001 -g 1000 -D
-RUN chown 1001:1000 -R /var/www
 RUN chown 1001:1000 -R /etc/nginx
 RUN chown 1001:1000 -R /usr/local/bin/docker-entrypoint.sh
 

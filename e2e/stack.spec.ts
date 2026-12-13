@@ -237,10 +237,11 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
       const yesterdayJson = await yesterdayResp.json();
       expect(Array.isArray(yesterdayJson?.data?.inferenceCostSets)).toBe(true);
 
-      // R18: Select the stable Inference Cost Trend widget root independent of toolbar loading state
+      // R18: Select the exact InferenceCostWidget <div class="w-full"> wrapper that owns BOTH
+      // FilterableWidgetHeader (#inference-trend-window) and its sibling SwitchableChart.
       const trendWidget = page
         .locator("#inference-trend-window")
-        .locator('xpath=ancestor::div[.//p[contains(text(),"Inference Cost Trend")]][1]');
+        .locator('xpath=ancestor::div[contains(@class,"w-full") and .//p[contains(text(),"Inference Cost Trend")]][1]');
       await expect(trendWidget).toBeVisible();
       for (const [model] of entries.slice(0, 3)) {
         await expect(trendWidget.getByText(model).first()).toBeVisible();
@@ -254,7 +255,17 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
       const tableRows = tableDialog.locator("tbody tr");
       const rowCount = await tableRows.count();
       expect(rowCount).toBeGreaterThan(0);
-      // Verify committed completed-UTC-day rows sum to the independent yesterday API total
+      // Verify committed completed-UTC-day rows match yesterday's date and sum to apiInfTotal
+      const yesterdayIsoPrefix = completedWindow.split(",")[0].slice(0, 10);
+      const yDate = new Date(`${yesterdayIsoPrefix}T00:00:00Z`);
+      const yMonthShort = yDate.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
+      const yDay = String(yDate.getUTCDate());
+      const dialogText = await tableDialog.innerText();
+      expect(
+        dialogText.includes(yesterdayIsoPrefix) ||
+          (dialogText.includes(yMonthShort) && dialogText.includes(yDay)),
+        `Expected Inference tabular dialog to show completed UTC day ${yesterdayIsoPrefix}, got: ${dialogText.slice(0, 200)}`,
+      ).toBe(true);
       let uiTrendSum = 0;
       for (let i = 0; i < rowCount; i++) {
         const valCell = await tableRows.nth(i).locator("td").last().innerText();

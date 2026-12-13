@@ -379,7 +379,7 @@
       "owner": "allocation-widgets-e2e",
       "status": "expected-failure",
       "expectedFailureTest": "e2e/allocation-widgets.spec.ts :: AW-12 (known product regression): late cancelled response must not clear newer table results",
-      "note": "<main> MutationObserver synchronizes setup, fresh-result checks, and React's table-to-empty-state replacement commit without swallowing timeouts before arming test.fail(): late cancelled allocation response clears newer CostAllocationTable rows on main (6f832194)."
+      "note": "Synchronizes slow response completion plus microtask and two animation frames (independent of whether a fixed product mutates the DOM) before arming test.fail(): late cancelled allocation response clears newer CostAllocationTable rows on main (6f832194)."
     },
     {
       "id": "CH-01",

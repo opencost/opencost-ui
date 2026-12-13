@@ -123,13 +123,17 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       ["GCP", "50"],
     ]);
 
-    // CL-16 (R01): Cloud Cost report empty response, HTTP 500 failure, and recovery
-    let mode: "empty" | "error" | "ok" = "empty";
+    // CL-16 (R01): Cloud Cost report empty, malformed payload, independent view failure, and recovery + restored export
+    let mode: "empty" | "malformed" | "error" | "ok" = "empty";
     await api.install({
       overrides: {
         "/cloudCost/view/graph": async (_req, route) => {
           if (mode === "empty") {
             await route.fulfill({ status: 200, json: { code: 200, data: [] } });
+            return;
+          }
+          if (mode === "malformed") {
+            await route.fulfill({ status: 200, json: { code: 200, data: null } });
             return;
           }
           if (mode === "error") {
@@ -155,6 +159,10 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
             await route.fulfill({ status: 200, json: { code: 200, data: [] } });
             return;
           }
+          if (mode === "malformed") {
+            await route.fulfill({ status: 200, json: { code: 200, data: null } });
+            return;
+          }
           if (mode === "error") {
             await route.fulfill({ status: 500, json: { code: 500, message: "Cloud backend down" } });
             return;
@@ -172,6 +180,10 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
     await page.locator("#report-window-preset").selectOption("last7");
     await expect(page.getByText(/No data|Total:\s*\$0\.00/i).first()).toBeVisible();
 
+    mode = "malformed";
+    await page.locator("#report-window-preset").selectOption("today");
+    await expect(page.getByText(/No data|Total:\s*\$0\.00|error/i).first()).toBeVisible();
+
     mode = "error";
     await page.locator("#report-window-preset").selectOption("last14");
     await expect(page.getByText(/500|failed|error/i).first()).toBeVisible();
@@ -179,5 +191,14 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
     mode = "ok";
     await page.locator("#report-window-preset").selectOption("yesterday");
     await expect(page.getByText("$150.00").first()).toBeVisible();
+    const [recoveredDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Export" }).click(),
+    ]);
+    const recStream = await recoveredDownload.createReadStream();
+    const recChunks: Buffer[] = [];
+    for await (const c of recStream!) recChunks.push(Buffer.from(c));
+    const recParsed = parseCsv(Buffer.concat(recChunks).toString("utf-8"));
+    expect(recParsed.slice(1)).toEqual([["AWS", "150"]]);
   });
 });

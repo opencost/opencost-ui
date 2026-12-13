@@ -33,6 +33,7 @@ test.describe("Read-only public demo smoke", () => {
     const requestViewMap = new WeakMap<Request, string>();
     const inFlight = new Set<Request>();
     const responses: TaggedApiResponse[] = [];
+    const failedRequests: Array<{ view: string; url: string; errorText: string }> = [];
     const pendingParses: Promise<void>[] = [];
 
     page.on("request", (req: Request) => {
@@ -42,6 +43,14 @@ test.describe("Read-only public demo smoke", () => {
       }
     });
     page.on("requestfailed", (req: Request) => {
+      if (req.url().includes("/model/")) {
+        const view = requestViewMap.get(req) ?? "unknown";
+        failedRequests.push({
+          view,
+          url: req.url(),
+          errorText: req.failure()?.errorText ?? "unknown network error",
+        });
+      }
       inFlight.delete(req);
     });
     page.on("response", (resp: Response) => {
@@ -84,7 +93,14 @@ test.describe("Read-only public demo smoke", () => {
     for (const r of forView("home", "/model/allocation/compute")) {
       expect(r.status, `Unexpected Home Allocation status on ${r.url}`).toBe(200);
       expect(Array.isArray(r.body?.data), `Expected Home array data on ${r.url}`).toBe(true);
+      const sets = (r.body?.data ?? []) as Array<Record<string, { totalCost?: unknown }>>;
+      for (const s of sets) {
+        for (const row of Object.values(s ?? {})) {
+          expect(typeof row?.totalCost).toBe("number");
+        }
+      }
     }
+    expect(failedRequests.filter((f) => f.view === "home")).toEqual([]);
 
     // 2. Allocations (/dashboard/2) — await terminal UI FIRST, then validate ALL correlated responses
     currentView = "allocations";
@@ -158,13 +174,19 @@ test.describe("Read-only public demo smoke", () => {
     await waitForViewIdle();
 
     const cloudResps = forView("cloud", "/model/cloudCost");
+    expect(failedRequests.filter((f) => f.view === "cloud")).toEqual([]);
     for (const r of cloudResps) {
       expect([200, 404, 501], `Unexpected Cloud Cost status on ${r.url}`).toContain(r.status);
       if (r.status === 200) {
-        if (r.url.includes("/view/table") || r.url.includes("/view/graph")) {
+        if (r.url.includes("/view/table")) {
+          expect(Array.isArray(r.body?.data), `Expected array data on ${r.url}`).toBe(true);
+          for (const row of (r.body?.data as Array<{ cost?: unknown }>) ?? []) {
+            expect(typeof row?.cost).toBe("number");
+          }
+        } else if (r.url.includes("/view/graph")) {
           expect(Array.isArray(r.body?.data), `Expected array data on ${r.url}`).toBe(true);
         } else if (r.url.includes("/view/totals")) {
-          const totalsData = r.body?.data as { combined?: unknown } | undefined;
+          const totalsData = r.body?.data as { combined?: { cost?: unknown } } | undefined;
           expect(
             totalsData !== null &&
               typeof totalsData === "object" &&
@@ -172,6 +194,9 @@ test.describe("Read-only public demo smoke", () => {
               typeof totalsData.combined === "object",
             `Expected non-null data.combined object on ${r.url}`,
           ).toBe(true);
+          if (totalsData?.combined && "cost" in totalsData.combined) {
+            expect(typeof totalsData.combined.cost).toBe("number");
+          }
         } else if (!r.url.includes("/status")) {
           const cloudData = r.body?.data as { sets?: unknown } | undefined;
           expect(Array.isArray(cloudData?.sets), `Expected data.sets array on ${r.url}`).toBe(true);
@@ -299,6 +324,8 @@ test.describe("Read-only public demo smoke", () => {
     await expect
       .poll(() => forView("external-sample", "/model/customCost/").length)
       .toBeGreaterThan(0);
+    await waitForViewIdle();
+    expect(failedRequests.filter((f) => f.view === "external-sample")).toEqual([]);
     const extResps = forView("external-sample", "/model/customCost/");
     for (const r of extResps) {
       expect([200, 404], `Unexpected External Cost status on ${r.url}`).toContain(r.status);

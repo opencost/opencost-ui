@@ -204,11 +204,33 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
         expectedLine,
       );
     }
+    // R05: Scoped light (white) and dark (g100) chart PNG captures verified via inspectImageBytes
+    const chartWrapper = page.locator(".cds--cc--chart-wrapper").first();
+    const lightPng = await chartWrapper.screenshot({ type: "png" });
+    const lightInfo = inspectImageBytes(lightPng);
+    expect(lightInfo.format).toBe("png");
+    expect(lightInfo.width).toBeGreaterThan(100);
+    expect(lightInfo.height).toBeGreaterThan(100);
+
     await page.getByRole("button", { name: "Toggle theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-carbon-theme", "g100");
     await expect(firstBar).toBeVisible();
+    const darkPng = await chartWrapper.screenshot({ type: "png" });
+    const darkInfo = inspectImageBytes(darkPng);
+    expect(darkInfo.format).toBe("png");
+    expect(darkInfo.width).toBeGreaterThan(100);
+    expect(darkInfo.height).toBeGreaterThan(100);
+    expect(Buffer.compare(lightPng, darkPng)).not.toBe(0);
+
     await page.getByRole("button", { name: "Toggle theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-carbon-theme", "white");
+
+    // R05: Narrow container (480px) + long-label resilience
+    await page.setViewportSize({ width: 480, height: 800 });
+    await expect(chartWrapper).toBeVisible();
+    const narrowBox = await chartWrapper.boundingBox();
+    expect(narrowBox && narrowBox.width > 100 && narrowBox.width <= 480).toBe(true);
+    await page.setViewportSize({ width: 1280, height: 800 });
   });
 
   test("AW-09 & AW-10: 57-row pagination, sorting, and Namespace -> Controller Kind drill-down", async ({
@@ -395,25 +417,21 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       await page.getByLabel("Window").selectOption("24h");
       await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible();
 
-      // R10: Observe <main> for the CostAllocationTable empty-state/row replacement commit
-      // after releaseSlow() completes, without swallowing timeouts.
-      await page.evaluate(() => {
-        (window as unknown as { __allocMainMutated?: boolean }).__allocMainMutated = false;
-        const main = document.querySelector("main") ?? document.body;
-        const observer = new MutationObserver(() => {
-          (window as unknown as { __allocMainMutated?: boolean }).__allocMainMutated = true;
-          observer.disconnect();
-        });
-        observer.observe(main, { childList: true, subtree: true });
-      });
-
+      // R10: Synchronize consumer settlement after slowResp finishes using microtask + two animation
+      // frames (resolves deterministically regardless of whether a fixed product mutates the DOM or
+      // ignores the stale response, never timing out before test.fail).
       releaseSlow();
       const slowResp = await slowResponsePromise;
       await slowResp.finished();
-      await page.waitForFunction(
-        () => (window as unknown as { __allocMainMutated?: boolean }).__allocMainMutated === true,
-        undefined,
-        { timeout: 5_000 },
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            queueMicrotask(() => {
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => resolve());
+              });
+            });
+          }),
       );
 
       // Arm expected failure ONLY for the precise post-stale application-state assertion

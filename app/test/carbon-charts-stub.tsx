@@ -20,3 +20,5 @@ export const SimpleBarChart = stub("SimpleBarChart");
 export const GroupedBarChart = stub("GroupedBarChart");
 export const LineChart = stub("LineChart");
 export const StackedAreaChart = stub("StackedAreaChart");
+export const PieChart = stub("PieChart");
+export const AreaChart = stub("AreaChart");

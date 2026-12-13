@@ -1,0 +1,268 @@
+name: E2E Nightly & Stack
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      stack_mode:
+        description: "Stack mode (integration-off disables Cloud/Custom/Inference; integration-on provisions all five sources via disposable Prometheus, Athena mock, and Go gRPC Custom Cost plugin)"
+        required: false
+        default: "integration-off"
+        type: choice
+        options:
+          - integration-off
+          - integration-on
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-matrix:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Verify isolated browser-test Node runtime (>=22.12.0)
+        run: node e2e/scripts/check-browser-node.mjs
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production UI
+        run: npm run build
+
+      - name: Run Firefox and WebKit representative journeys
+        run: npx playwright test --project=firefox --project=webkit
+
+      - name: Upload cross-browser diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-browser-matrix-diagnostics
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+      - name: Run scheduled scoped light/dark chart captures
+        run: npx playwright test e2e/allocation-widgets.spec.ts --project=ui-contract --grep "CH-01"
+
+      - name: Upload scheduled chart capture diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-chart-captures-diagnostics
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  stack-reconciliation:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack_mode: ${{ fromJSON(github.event_name == 'workflow_dispatch' && github.event.inputs.stack_mode != '' && format('["{0}"]', github.event.inputs.stack_mode) || '["integration-off","integration-on"]') }}
+    env:
+      STACK_MODE: ${{ matrix.stack_mode }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Isolated browser-test runtime (>=22.12.0 for @axe-core/playwright@4.14.1);
+      # primary frontend/unit CI gates and .nvmrc remain on Node 20, while this
+      # isolated browser job builds and runs Playwright under Node 22.
+      - name: Install isolated browser-test Node runtime
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Verify isolated browser-test Node runtime (>=22.12.0)
+        run: node e2e/scripts/check-browser-node.mjs
+
+      - name: Install dependencies and Playwright Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Build production UI
+        run: npm run build
+
+      - name: Install Go toolchain for disposable Custom Cost plugin (integration-on)
+        if: matrix.stack_mode == 'integration-on'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: e2e/stack/custom-cost-plugin/go.mod
+
+      - name: Provision disposable seeded Prometheus and pinned OpenCost stack
+        run: |
+          set -euo pipefail
+          SEED_DIR="${RUNNER_TEMP}/opencost-seed"
+          TSDB_DIR="${RUNNER_TEMP}/prometheus-tsdb"
+          mkdir -p "${SEED_DIR}" "${TSDB_DIR}"
+          chmod 0777 "${TSDB_DIR}"
+          node e2e/stack/generate-seed.mjs "${SEED_DIR}"
+
+          docker network create opencost-e2e-net
+
+          # Seed completed-UTC-day TSDB blocks (Kubernetes Allocation, Assets, and
+          # model-labelled vLLM Inference GPU/token metrics) using pinned Prometheus promtool
+          # with explicit unprivileged runner UID/GID so mounted TSDB stays writable (R21).
+          docker run --rm --user "$(id -u):$(id -g)" --entrypoint /bin/promtool \
+            -v "${SEED_DIR}:/seed:ro" \
+            -v "${TSDB_DIR}:/tsdb" \
+            prom/prometheus:v2.55.1 \
+            tsdb create-blocks-from openmetrics /seed/seed.openmetrics /tsdb
+
+          docker run -d --name e2e-prometheus --network opencost-e2e-net \
+            --user "$(id -u):$(id -g)" \
+            -v "${SEED_DIR}/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
+            -v "${TSDB_DIR}:/prometheus" \
+            -p 9090:9090 \
+            prom/prometheus:v2.55.1 \
+            --config.file=/etc/prometheus/prometheus.yml \
+            --storage.tsdb.path=/prometheus
+
+          PROM_READY=false
+          for i in $(seq 1 30); do
+            UP_JSON=$(curl -sf "http://127.0.0.1:9090/api/v1/query?query=up" || true)
+            if curl -sf http://127.0.0.1:9090/-/ready >/dev/null && \
+               echo "${UP_JSON}" | grep -q '"opencost"' && \
+               echo "${UP_JSON}" | grep -q '"value"'; then
+              PROM_READY=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "${PROM_READY}" != "true" ]; then
+            echo "::error::Disposable Prometheus failed readiness check after 30s"
+            docker logs e2e-prometheus || true
+            exit 1
+          fi
+
+          docker run -d --name e2e-kube-mock --network opencost-e2e-net \
+            -v "${GITHUB_WORKSPACE}/e2e/stack/kube-mock.mjs:/app/kube-mock.mjs:ro" \
+            node:22-alpine \
+            node /app/kube-mock.mjs
+
+          # R08 five-source disposable stack provisioning:
+          # - integration-off: disables Cloud, Custom/External, and Inference explicitly.
+          # - integration-on: provisions ALL FIVE positive sources credential-free:
+          #   1. Allocation & 2. Infra Assets & 3. AI Inference via seeded Prometheus TSDB
+          #   4. Cloud Cost via disposable Athena JSON-RPC server (e2e/stack/athena-mock.mjs)
+          #      routed through AWS_ENDPOINT_URL_ATHENA + /seed/cloud-integration.json
+          #   5. External/Custom Cost via disposable local Go gRPC plugin
+          #      (e2e/stack/custom-cost-plugin -> /seed/plugins/bin/seed.ocplugin.linux.amd64)
+          EXTRA_ARGS=(
+            -e CLOUD_COST_ENABLED=false
+            -e CUSTOM_COST_ENABLED=false
+            -e INFERENCE_COST_ENABLED=false
+          )
+          if [ "${STACK_MODE}" = "integration-on" ]; then
+            (
+              cd e2e/stack/custom-cost-plugin
+              CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "${SEED_DIR}/plugins/bin/seed.ocplugin.linux.amd64" .
+            )
+            chmod +x "${SEED_DIR}/plugins/bin/seed.ocplugin.linux.amd64"
+
+            docker run -d --name e2e-athena-mock --network opencost-e2e-net \
+              -p 8080:8080 \
+              -v "${GITHUB_WORKSPACE}/e2e/stack/athena-mock.mjs:/app/athena-mock.mjs:ro" \
+              node:22-alpine \
+              node /app/athena-mock.mjs
+
+            ATHENA_READY=false
+            for i in $(seq 1 30); do
+              if curl -sf http://127.0.0.1:8080/healthz >/dev/null; then
+                ATHENA_READY=true
+                break
+              fi
+              sleep 1
+            done
+            if [ "${ATHENA_READY}" != "true" ]; then
+              echo "::error::Disposable Athena mock failed readiness check after 30s"
+              docker logs e2e-athena-mock || true
+              exit 1
+            fi
+
+            EXTRA_ARGS=(
+              -e CONFIG_PATH=/seed
+              -e CLOUD_COST_ENABLED=true
+              -e AWS_ENDPOINT_URL_ATHENA=http://e2e-athena-mock:8080
+              -e CUSTOM_COST_ENABLED=true
+              -e PLUGIN_EXECUTABLE_DIR=/seed/plugins/bin
+              -e PLUGIN_CONFIG_DIR=/seed/plugins/config
+              -e INFERENCE_COST_ENABLED=true
+              -e INFERENCE_MODEL_LABEL=llm-d.ai/model
+            )
+          fi
+
+          docker run -d --name e2e-opencost --network opencost-e2e-net \
+            -p 9003:9003 \
+            -v "${SEED_DIR}:/seed:ro" \
+            -e PROMETHEUS_SERVER_ENDPOINT=http://e2e-prometheus:9090 \
+            -e CLUSTER_ID=seed-cluster \
+            -e KUBERNETES_PORT=tcp://e2e-kube-mock:8001 \
+            -e KUBECONFIG=/seed/kubeconfig \
+            -e KUBERNETES_RESOURCE_ACCESS=false \
+            -e CLOUD_PROVIDER_API_KEY="" \
+            "${EXTRA_ARGS[@]}" \
+            ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e
+
+          OPENCOST_READY=false
+          for i in $(seq 1 60); do
+            if curl -sf "http://127.0.0.1:9003/healthz" >/dev/null && \
+               curl -sf "http://127.0.0.1:9003/allocation/compute?window=yesterday&aggregate=namespace&accumulate=true" >/dev/null; then
+              if [ "${STACK_MODE}" != "integration-on" ]; then
+                OPENCOST_READY=true
+                break
+              fi
+              CLOUD_JSON=$(curl -sf "http://127.0.0.1:9003/cloudCost?window=yesterday&aggregate=provider&accumulate=day" || true)
+              CUSTOM_JSON=$(curl -sf "http://127.0.0.1:9003/customCost/total?window=yesterday&aggregate=domain&costType=blended" || true)
+              INF_JSON=$(curl -sf "http://127.0.0.1:9003/inferenceCost/total?window=yesterday&aggregate=model_name&costBasis=allocation" || true)
+              if echo "${CLOUD_JSON}" | grep -q "AWS" && \
+                 echo "${CUSTOM_JSON}" | grep -q "seed-external" && \
+                 echo "${INF_JSON}" | grep -q "seed-llama"; then
+                OPENCOST_READY=true
+                break
+              fi
+            fi
+            sleep 2
+          done
+          if [ "${OPENCOST_READY}" != "true" ]; then
+            echo "::error::Pinned OpenCost container failed five-source readiness check after 120s (mode=${STACK_MODE})"
+            docker logs e2e-opencost || true
+            exit 1
+          fi
+
+      - name: Run pinned OpenCost stack tests
+        env:
+          OPENCOST_API_URL: http://127.0.0.1:9003
+          OPENCOST_STACK_MODE: ${{ matrix.stack_mode }}
+          OPENCOST_INFERENCE_ENABLED: ${{ matrix.stack_mode == 'integration-on' && 'true' || 'false' }}
+          OPENCOST_CLOUD_ENABLED: ${{ matrix.stack_mode == 'integration-on' && 'true' || 'false' }}
+          OPENCOST_EXTERNAL_ENABLED: ${{ matrix.stack_mode == 'integration-on' && 'true' || 'false' }}
+        run: npm run test:e2e:stack
+
+      - name: Tear down disposable stack containers
+        if: always()
+        run: |
+          docker rm -f e2e-opencost e2e-athena-mock e2e-kube-mock e2e-prometheus || true
+          docker network rm opencost-e2e-net || true
+
+      - name: Upload stack diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-stack-diagnostics-${{ matrix.stack_mode }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

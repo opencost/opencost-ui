@@ -1,0 +1,43 @@
+name: Demo Smoke (Read-Only)
+
+on:
+  schedule:
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demo-smoke:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Verify isolated browser-test Node runtime (>=22.12.0)
+        run: node e2e/scripts/check-browser-node.mjs
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run read-only public demo smoke
+        env:
+          E2E_SKIP_SERVER: "1"
+          DEMO_BASE_URL: https://demo.infra.opencost.io
+        run: npm run test:e2e:demo
+
+      - name: Upload demo smoke report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-smoke-diagnostics
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

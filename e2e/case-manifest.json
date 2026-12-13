@@ -1,0 +1,1210 @@
+{
+  "schemaVersion": 2,
+  "uiCommitBase": "6f832194a6d6d360ae9e41981c907c3fa3ec6a47",
+  "playwrightVersion": "1.66.0",
+  "playwrightImage": "mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe",
+  "axePlaywrightVersion": "4.14.1",
+  "browserTestNodeRequirement": ">=22.12.0 (isolated browser-test runtime; primary frontend/unit CI gates and .nvmrc remain Node 20)",
+  "opencostApiPin": "ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e",
+  "totalCases": 128,
+  "statusSummary": {
+    "passing": 119,
+    "partial": 4,
+    "unimplemented-product-gap": 2,
+    "expected-failure": 2,
+    "blocked-runner": 1
+  },
+  "cases": [
+    {
+      "id": "SH-01",
+      "spec": "e2e/shell.spec.ts",
+      "testTitle": "SH-01 & SH-08: top-level navigation, deep links, reload, and standalone 404",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "SH-02",
+      "spec": "e2e/shell.spec.ts",
+      "testTitle": "SH-02: sidebar collapse/expand and narrow viewport behavior",
+      "project": "ui-contract, accessibility",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "partial",
+      "expectedFailureTest": "e2e/accessibility.spec.ts :: mobile 390x844 layout has no horizontal overflow on Dashboards (reproduced SH-02 regression)",
+      "note": "Sidebar collapse/expand and 390x844 overflow checks pass on /, /reports, /settings; /dashboards 390px horizontal overflow (429px > 390px) is reproduced via test.fail()."
+    },
+    {
+      "id": "SH-03",
+      "spec": "e2e/shell.spec.ts",
+      "testTitle": "SH-03 & SH-04: command palette / shortcut, ranking, keyboard arrows, and navigation",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "SH-04",
+      "spec": "e2e/shell.spec.ts",
+      "testTitle": "SH-03 & SH-04: command palette / shortcut, ranking, keyboard arrows, and navigation",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "SH-05",
+      "spec": "e2e/shell.spec.ts",
+      "testTitle": "SH-05: fresh context steps Next -> Next -> Back -> Next -> Finish and persists",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "SH-06",
+      "spec": "e2e/shell.spec.ts",
+      "testTitle": "SH-06: Skip tutorial persists and deep-link catalog renders without tutorial",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "SH-07",
+      "spec": "e2e/shell.spec.ts",
+      "testTitle": "SH-07: theme toggle persists across navigation and reload and recovers from broken storage",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "SH-08",
+      "spec": "e2e/shell.spec.ts",
+      "testTitle": "SH-01 & SH-08: top-level navigation, deep links, reload, and standalone 404",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "SH-09",
+      "spec": "e2e/accessibility.spec.ts",
+      "testTitle": "keyboard traversal enforces modal focus containment, Escape dismissal, command-palette picker, and filter operability",
+      "project": "accessibility",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "partial",
+      "note": "Zero global axe rules disabled; per-route serious/critical violations fail except exact-selector baseline exceptions reproduced on main (6f832194). Keyboard first/last modal focus wrap, Escape trigger-focus restoration, command-palette picker, filter operability, Duplicate->Remove, and filter-suggestion Tab reachability pass; collapsed filter-panel Tab exclusion and DashboardBuilder clickable <Tile onClick> Add Widget/tile selection are isolated as test.fail() product regressions on main."
+    },
+    {
+      "id": "DB-01",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-01, DB-02, DB-03: catalog rows, search, and tag/scope/owner URL filters survive reload",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-02",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-01, DB-02, DB-03: catalog rows, search, and tag/scope/owner URL filters survive reload",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-03",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-01, DB-02, DB-03: catalog rows, search, and tag/scope/owner URL filters survive reload",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-04",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-04..09, DB-11, DB-12: create, edit metadata (cancel vs save), layout cancel/save/resize, duplicate, Home lock, and delete",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-05",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-04..09, DB-11, DB-12: create, edit metadata (cancel vs save), layout cancel/save/resize, duplicate, Home lock, and delete",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-06",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-04..09, DB-11, DB-12: create, edit metadata (cancel vs save), layout cancel/save/resize, duplicate, Home lock, and delete",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-07",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-04..09, DB-11, DB-12: create, edit metadata (cancel vs save), layout cancel/save/resize, duplicate, Home lock, and delete",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-08",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-18 & DB-08 & DB-15: compatibility widget aliases, unknown ID, and corrupt storage recovery",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-09",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-04..09, DB-11, DB-12: create, edit metadata (cancel vs save), layout cancel/save/resize, duplicate, Home lock, and delete",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-10",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-04..09, DB-11, DB-12: create, edit metadata (cancel vs save), layout cancel/save/resize, duplicate, Home lock, and delete",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-11",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-04..09, DB-11, DB-12: create, edit metadata (cancel vs save), layout cancel/save/resize, duplicate, Home lock, and delete",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-12",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-04..09, DB-11, DB-12: create, edit metadata (cancel vs save), layout cancel/save/resize, duplicate, Home lock, and delete",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-13",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-13 & DB-14 (R03): real sender Share button -> clipboard URL -> isolated receiver Dismiss then Import + list/detail denial fallback",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-14",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-13 & DB-14 (R03): real sender Share button -> clipboard URL -> isolated receiver Dismiss then Import + list/detail denial fallback",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-15",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-18 & DB-08 & DB-15: compatibility widget aliases, unknown ID, and corrupt storage recovery",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-16",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-04..09, DB-11, DB-12: create, edit metadata (cancel vs save), layout cancel/save/resize, duplicate, Home lock, and delete",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-17",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-04..09, DB-11, DB-12: create, edit metadata (cancel vs save), layout cancel/save/resize, duplicate, Home lock, and delete",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "unimplemented-product-gap",
+      "unresolvedSubcases": [
+        "Detail-view delete wiring",
+        "Default-dashboard deletion policy",
+        "Keyboard drag/reorder tile handlers"
+      ],
+      "note": "Product does not yet implement detail-view delete wiring or keyboard tile reorder on main (6f832194); catalog delete and Home lock are verified in DB-04..12."
+    },
+    {
+      "id": "DB-18",
+      "spec": "e2e/dashboards.spec.ts",
+      "testTitle": "DB-18 & DB-08 & DB-15: compatibility widget aliases, unknown ID, and corrupt storage recovery",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-01",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-01, AW-05, AW-06, AW-08: Home summary and Allocations table reconcile $41/$32/$38/$29",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-02",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-01, AW-05, AW-06, AW-08: Home summary and Allocations table reconcile $41/$32/$38/$29",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-03",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-03 (R04): every Window and Granularity enum sends exact decoded query params and updates visible result",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-04",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-03 (R04): every Window and Granularity enum sends exact decoded query params and updates visible result",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-05",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-01, AW-05, AW-06, AW-08: Home summary and Allocations table reconcile $41/$32/$38/$29",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-06",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-01, AW-05, AW-06, AW-08: Home summary and Allocations table reconcile $41/$32/$38/$29",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-07",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-07, CH-01, CH-02, CH-03, CH-04 (R05): mandatory Carbon chart mode, legend, Show as table, CSV, and PNG signature/dimensions",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-08",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-01, AW-05, AW-06, AW-08: Home summary and Allocations table reconcile $41/$32/$38/$29",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-09",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-09 & AW-10: 57-row pagination, sorting, and Namespace -> Controller Kind drill-down",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-10",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-09 & AW-10: 57-row pagination, sorting, and Namespace -> Controller Kind drill-down",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-11",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-11: empty response recovers cleanly when a valid filter is selected",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-12",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-12 (known product regression): late cancelled response must not clear newer table results",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "expected-failure",
+      "expectedFailureTest": "e2e/allocation-widgets.spec.ts :: AW-12 (known product regression): late cancelled response must not clear newer table results",
+      "note": "Reproduced on main (6f832194) in app/components/cost-allocation-table.tsx:215-224; isolated via test.fail() armed only after CostAllocationTable load() finally observability hook acknowledges window=14d settlement plus animation frame."
+    },
+    {
+      "id": "CH-01",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-07, CH-01, CH-02, CH-03, CH-04 (R05): mandatory Carbon chart mode, legend, Show as table, CSV, and PNG signature/dimensions",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "charts-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CH-02",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-07, CH-01, CH-02, CH-03, CH-04 (R05): mandatory Carbon chart mode, legend, Show as table, CSV, and PNG signature/dimensions",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "charts-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CH-03",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-07, CH-01, CH-02, CH-03, CH-04 (R05): mandatory Carbon chart mode, legend, Show as table, CSV, and PNG signature/dimensions",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "charts-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CH-04",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "testTitle": "AW-07, CH-01, CH-02, CH-03, CH-04 (R05): mandatory Carbon chart mode, legend, Show as table, CSV, and PNG signature/dimensions",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "charts-e2e",
+      "status": "passing",
+      "note": "Carbon Allocation 480px long-label unclipped tooltip ($20.00), Recharts 768px narrow long-label legend and unclipped exact tooltip (longLabel : 20), Cloud Costs 480px bar hover ($150.00), Assets 480px bar hover (very-long-prod... / y-value 20) plus owning chart Tabular representation full 60-char key check, and scheduled light/dark captures pass."
+    },
+    {
+      "id": "RP-01",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-01..08: catalog seeds, search/filter URL persistence, create, edit metadata, and delete",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-02",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-01..08: catalog seeds, search/filter URL persistence, create, edit metadata, and delete",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-03",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-01..08: catalog seeds, search/filter URL persistence, create, edit metadata, and delete",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-04",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-01..08: catalog seeds, search/filter URL persistence, create, edit metadata, and delete",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-05",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-01..08: catalog seeds, search/filter URL persistence, create, edit metadata, and delete",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-06",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-01..08: catalog seeds, search/filter URL persistence, create, edit metadata, and delete",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-07",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-01..08: catalog seeds, search/filter URL persistence, create, edit metadata, and delete",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-08",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-01..08: catalog seeds, search/filter URL persistence, create, edit metadata, and delete",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-09",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-09, RP-10, RP-11, RP-13, RP-18 (R02 & R09): draft save-vs-cancel, Save As Copy, fixed-clock UTC/DST/leap-day bounds, and parsed CSV",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-10",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-09, RP-10, RP-11, RP-13, RP-18 (R02 & R09): draft save-vs-cancel, Save As Copy, fixed-clock UTC/DST/leap-day bounds, and parsed CSV",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-11",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-09, RP-10, RP-11, RP-13, RP-18 (R02 & R09): draft save-vs-cancel, Save As Copy, fixed-clock UTC/DST/leap-day bounds, and parsed CSV",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-12",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-09, RP-10, RP-11, RP-13, RP-18 (R02 & R09): draft save-vs-cancel, Save As Copy, fixed-clock UTC/DST/leap-day bounds, and parsed CSV",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-13",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-09, RP-10, RP-11, RP-13, RP-18 (R02 & R09): draft save-vs-cancel, Save As Copy, fixed-clock UTC/DST/leap-day bounds, and parsed CSV",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-14",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-14 & RP-15 (R03 & R19): real sender Share report -> clipboard URL -> isolated receiver Dismiss then Import + denial fallback",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-15",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-14 & RP-15 (R03 & R19): real sender Share report -> clipboard URL -> isolated receiver Dismiss then Import + denial fallback",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-16",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-01..08: catalog seeds, search/filter URL persistence, create, edit metadata, and delete",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-17",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-09, RP-10, RP-11, RP-13, RP-18 (R02 & R09): draft save-vs-cancel, Save As Copy, fixed-clock UTC/DST/leap-day bounds, and parsed CSV",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-18",
+      "spec": "e2e/reports.spec.ts",
+      "testTitle": "RP-09, RP-10, RP-11, RP-13, RP-18 (R02 & R09): draft save-vs-cancel, Save As Copy, fixed-clock UTC/DST/leap-day bounds, and parsed CSV",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-19",
+      "spec": "app/components/report-context.test.tsx",
+      "testTitle": "normalizes stored reports without favorite and recovers from corrupt storage",
+      "project": "vitest",
+      "fixtureProvenance": "app/components/report-context.test.tsx",
+      "owner": "reports-e2e",
+      "status": "partial",
+      "unresolvedSubcases": [
+        "Empty-catalog reseed policy after deleting all reports",
+        "Concurrent report-run request cancellation race"
+      ],
+      "note": "Corrupt storage recovery and favorite persistence are tested; empty-catalog reseed and concurrent report-run races remain upstream product behavior gaps on main (6f832194)."
+    },
+    {
+      "id": "AL-01",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "testTitle": "AL-01, AL-03, AL-05, AL-10: $24/$22/$23/$21 CPU+RAM reconciliation and CSV export",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-02",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "testTitle": "AL-02, AL-03, AL-04 (R04): every Measure, Granularity, and ordered multi-grouping sends exact decoded params",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-03",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "testTitle": "AL-02, AL-03, AL-04 (R04): every Measure, Granularity, and ordered multi-grouping sends exact decoded params",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-04",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "testTitle": "AL-02, AL-03, AL-04 (R04): every Measure, Granularity, and ordered multi-grouping sends exact decoded params",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing",
+      "note": "All 13 predefined report groupings, custom label/annotation key save-reopen persistence, ordered multi-grouping (namespace,cluster), all Measure/Granularity enums, fixed-clock Last 14/30 UTC windows, and all 6 chart visualizers are verified."
+    },
+    {
+      "id": "AL-05",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "testTitle": "AL-01, AL-03, AL-05, AL-10: $24/$22/$23/$21 CPU+RAM reconciliation and CSV export",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-06",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "testTitle": "AL-06, AL-07, AL-09: filter autocomplete, error state, and recovery",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-07",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "testTitle": "AL-06, AL-07, AL-09: filter autocomplete, error state, and recovery",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-08",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "testTitle": "AL-01, AL-03, AL-05, AL-10: $24/$22/$23/$21 CPU+RAM reconciliation and CSV export",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-09",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "testTitle": "AL-06, AL-07, AL-09: filter autocomplete, error state, and recovery",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-10",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "testTitle": "AL-01, AL-03, AL-05, AL-10: $24/$22/$23/$21 CPU+RAM reconciliation and CSV export",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-01",
+      "spec": "e2e/assets.spec.ts",
+      "testTitle": "AS-01..07 (R04 & R05): Assets widget cards, tabs, all aggregate/window enums, and full CSV validation",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-02",
+      "spec": "e2e/assets.spec.ts",
+      "testTitle": "AS-01..07 (R04 & R05): Assets widget cards, tabs, all aggregate/window enums, and full CSV validation",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-03",
+      "spec": "e2e/assets.spec.ts",
+      "testTitle": "AS-01..07 (R04 & R05): Assets widget cards, tabs, all aggregate/window enums, and full CSV validation",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-04",
+      "spec": "e2e/assets.spec.ts",
+      "testTitle": "AS-01..07 (R04 & R05): Assets widget cards, tabs, all aggregate/window enums, and full CSV validation",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-05",
+      "spec": "e2e/assets.spec.ts",
+      "testTitle": "AS-01..07 (R04 & R05): Assets widget cards, tabs, all aggregate/window enums, and full CSV validation",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-06",
+      "spec": "e2e/assets.spec.ts",
+      "testTitle": "AS-01..07 (R04 & R05): Assets widget cards, tabs, all aggregate/window enums, and full CSV validation",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-07",
+      "spec": "e2e/assets.spec.ts",
+      "testTitle": "AS-01..07 (R04 & R05): Assets widget cards, tabs, all aggregate/window enums, and full CSV validation",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-08",
+      "spec": "e2e/assets.spec.ts",
+      "testTitle": "AS-08: Assets widget handles HTTP 500 error, empty state, stale-response race, and recovers",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing",
+      "note": "Browser E2E verifies HTTP 500 error, empty state, in-flight loading state, and $15.00 recovery while preserving AssetsVisualization loading-state filter unmount; out-of-order fetchAssets success and rejection cancellation is verified at the component boundary in app/components/assets-visualization.test.tsx."
+    },
+    {
+      "id": "AS-09",
+      "spec": "e2e/assets.spec.ts",
+      "testTitle": "AS-09..12 (R05): Infrastructure Assets report with autocomplete and full parsed CSV export",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-10",
+      "spec": "e2e/assets.spec.ts",
+      "testTitle": "AS-09..12 (R05): Infrastructure Assets report with autocomplete and full parsed CSV export",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-11",
+      "spec": "e2e/assets.spec.ts",
+      "testTitle": "AS-09..12 (R05): Infrastructure Assets report with autocomplete and full parsed CSV export",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-12",
+      "spec": "e2e/assets.spec.ts",
+      "testTitle": "AS-09..12 (R05): Infrastructure Assets report with autocomplete and full parsed CSV export",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-13",
+      "spec": "e2e/assets.spec.ts",
+      "testTitle": "AS-09..12 (R05): Infrastructure Assets report with autocomplete and full parsed CSV export",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-14",
+      "spec": "e2e/assets.spec.ts",
+      "testTitle": "AS-01..07 (R04 & R05): Assets widget cards, tabs, all aggregate/window enums, and full CSV validation",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "unimplemented-product-gap",
+      "unresolvedSubcases": [
+        "Hardcoded cost*0.5 carbon estimate vs real carbon API field",
+        "Unescaped CSV values with embedded commas/quotes"
+      ],
+      "upstreamRef": "opencost/opencost-ui PR #328",
+      "note": "Full 14-column CSV header and row validation is passing in AS-01..07; hardcoded carbon estimate and raw CSV escaping remain known upstream gaps on main (6f832194)."
+    },
+    {
+      "id": "CL-01",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "testTitle": "CL-01..09 (R04): all 4 Cost Metrics and all 6 Breakdowns send decoded params and update visible totals",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-02",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "testTitle": "CL-01..09 (R04): all 4 Cost Metrics and all 6 Breakdowns send decoded params and update visible totals",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-03",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "testTitle": "CL-01..09 (R04): all 4 Cost Metrics and all 6 Breakdowns send decoded params and update visible totals",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-04",
+      "spec": "app/lib/legacy-util.test.ts",
+      "testTitle": "CL-04 regression (PR #315): graphData uses the selected ListCost metric rather than netCost",
+      "project": "vitest, ui-contract",
+      "fixtureProvenance": "app/lib/legacy-util.test.ts & app/services/cloud-cost.test.ts",
+      "owner": "cloud-cost-e2e",
+      "status": "expected-failure",
+      "expectedFailureTest": "app/lib/legacy-util.test.ts (it.fails) & app/services/cloud-cost.test.ts (it.fails)",
+      "upstreamRef": "opencost/opencost-ui PR #315",
+      "note": "Isolated as two it.fails() unit regressions: formatSampleItemsForGraph hardcodes item.netCost.cost under ListCost, and CloudCostDayTotalsService omits AmortizedCost (falling back to amortizedNetCost)."
+    },
+    {
+      "id": "CL-05",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "testTitle": "CL-01..09 (R04): all 4 Cost Metrics and all 6 Breakdowns send decoded params and update visible totals",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-06",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "testTitle": "CL-01..09 (R04): all 4 Cost Metrics and all 6 Breakdowns send decoded params and update visible totals",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-07",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "testTitle": "CL-01..09 (R04): all 4 Cost Metrics and all 6 Breakdowns send decoded params and update visible totals",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-08",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "testTitle": "CL-01..09 (R04): all 4 Cost Metrics and all 6 Breakdowns send decoded params and update visible totals",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-09",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "testTitle": "CL-01..09 (R04): all 4 Cost Metrics and all 6 Breakdowns send decoded params and update visible totals",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-10",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "testTitle": "CL-01..09 (R04): all 4 Cost Metrics and all 6 Breakdowns send decoded params and update visible totals",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing",
+      "note": "Delayed out-of-order Cloud Costs Table widget query lifecycle verified: latest 24h selection ($125.00 / fresh-24h-row) wins after slow 48h ($999.00 / stale-48h-row) resolves, plus /dashboard/3 independent totals/status 500 failure and recovery."
+    },
+    {
+      "id": "CL-11",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "testTitle": "CL-01..09 (R04): all 4 Cost Metrics and all 6 Breakdowns send decoded params and update visible totals",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing",
+      "note": "Matching-window (7d) Home CostSummaryCards Cloud Cost card ($175.00) verified while /allocation/compute fails with HTTP 500 ($0.00 Allocation fallback), plus independent Cloud 500 fallback/recovery and full standalone Cloud Costs Table 8-window/6-breakdown/4-metric matrix."
+    },
+    {
+      "id": "CL-12",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "testTitle": "CL-12..16 (R05): Cloud Cost report creation, autocomplete, and full parsed CSV export",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-13",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "testTitle": "CL-12..16 (R05): Cloud Cost report creation, autocomplete, and full parsed CSV export",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-14",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "testTitle": "CL-12..16 (R05): Cloud Cost report creation, autocomplete, and full parsed CSV export",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-15",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "testTitle": "CL-12..16 (R05): Cloud Cost report creation, autocomplete, and full parsed CSV export",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-16",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "testTitle": "CL-12..16 (R05): Cloud Cost report creation, autocomplete, and full parsed CSV export",
+      "project": "ui-contract, ui-contract-chicago",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-01",
+      "spec": "e2e/external-cost.spec.ts",
+      "testTitle": "CC-01..06: External Cost report covers all Group By, Cost Type, Sort By, Sort Direction, filters, and 404 recovery",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-02",
+      "spec": "e2e/external-cost.spec.ts",
+      "testTitle": "CC-01..06: External Cost report covers all Group By, Cost Type, Sort By, Sort Direction, filters, and 404 recovery",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-03",
+      "spec": "e2e/external-cost.spec.ts",
+      "testTitle": "CC-01..06: External Cost report covers all Group By, Cost Type, Sort By, Sort Direction, filters, and 404 recovery",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-04",
+      "spec": "e2e/external-cost.spec.ts",
+      "testTitle": "CC-01..06: External Cost report covers all Group By, Cost Type, Sort By, Sort Direction, filters, and 404 recovery",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-05",
+      "spec": "e2e/external-cost.spec.ts",
+      "testTitle": "CC-01..06: External Cost report covers all Group By, Cost Type, Sort By, Sort Direction, filters, and 404 recovery",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-06",
+      "spec": "e2e/external-cost.spec.ts",
+      "testTitle": "CC-01..06: External Cost report covers all Group By, Cost Type, Sort By, Sort Direction, filters, and 404 recovery",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-07",
+      "spec": "e2e/external-cost.spec.ts",
+      "testTitle": "CC-07: imported external-services-chart compatibility widget renders Chart and Details tabs",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-08",
+      "spec": "e2e/external-cost.spec.ts",
+      "testTitle": "CC-01..06: External Cost report covers all Group By, Cost Type, Sort By, Sort Direction, filters, and 404 recovery",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "IN-01",
+      "spec": "e2e/inference.spec.ts",
+      "testTitle": "IN-01..05: populated inference widgets cover all aggregate, granularity, costBasis, trend metric, and tokens modes",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "inference-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "IN-02",
+      "spec": "e2e/inference.spec.ts",
+      "testTitle": "IN-01..05: populated inference widgets cover all aggregate, granularity, costBasis, trend metric, and tokens modes",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "inference-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "IN-03",
+      "spec": "e2e/inference.spec.ts",
+      "testTitle": "IN-01..05: populated inference widgets cover all aggregate, granularity, costBasis, trend metric, and tokens modes",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "inference-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "IN-04",
+      "spec": "e2e/inference.spec.ts",
+      "testTitle": "IN-01..05: populated inference widgets cover all aggregate, granularity, costBasis, trend metric, and tokens modes",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "inference-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "IN-05",
+      "spec": "e2e/inference.spec.ts",
+      "testTitle": "IN-01..05: populated inference widgets cover all aggregate, granularity, costBasis, trend metric, and tokens modes",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "inference-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "IN-06",
+      "spec": "e2e/inference.spec.ts",
+      "testTitle": "IN-06: HTTP 501 disabled, 504 timeout, and 500 error recovery display exact messages",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "inference-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "ST-01",
+      "spec": "e2e/settings.spec.ts",
+      "testTitle": "ST-01, ST-02, ST-04, ST-06: currency catalog, save/cancel behavior, formatting propagation, and About links",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "settings-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "ST-02",
+      "spec": "e2e/settings.spec.ts",
+      "testTitle": "ST-01, ST-02, ST-04, ST-06: currency catalog, save/cancel behavior, formatting propagation, and About links",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "settings-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "ST-03",
+      "spec": "e2e/settings.spec.ts",
+      "testTitle": "ST-01, ST-02, ST-04, ST-06: currency catalog, save/cancel behavior, formatting propagation, and About links",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "settings-e2e",
+      "status": "partial",
+      "unresolvedSubcases": [
+        "Cloud Cost widget currency propagation (hardcoded USD in product)"
+      ],
+      "note": "EUR propagation to Home/Allocation widgets is verified in ST-01/02/04 and E2E-04; Cloud Cost widget hardcoded USD formatting remains a known product limitation on main (6f832194)."
+    },
+    {
+      "id": "ST-04",
+      "spec": "e2e/settings.spec.ts",
+      "testTitle": "ST-01, ST-02, ST-04, ST-06: currency catalog, save/cancel behavior, formatting propagation, and About links",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "settings-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "ST-05",
+      "spec": "e2e/settings.spec.ts",
+      "testTitle": "ST-05: malformed settings storage recovers cleanly to USD",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "settings-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "ST-06",
+      "spec": "e2e/settings.spec.ts",
+      "testTitle": "ST-01, ST-02, ST-04, ST-06: currency catalog, save/cancel behavior, formatting propagation, and About links",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "settings-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "E2E-01",
+      "spec": "e2e/journeys.spec.ts",
+      "testTitle": "E2E-01 & E2E-05: navigate Home -> Allocations -> Cloud -> Infra Assets -> Inference -> Reports",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "journeys-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "E2E-02",
+      "spec": "e2e/journeys.spec.ts",
+      "testTitle": "E2E-02: create dashboard, add widgets, save, duplicate, share, import in clean context, and delete duplicate",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "journeys-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "E2E-03",
+      "spec": "e2e/journeys.spec.ts",
+      "testTitle": "E2E-03: private allocation report with custom UTC window, 2 measures, filter suggestion, save, favorite, reload, CSV, and Save As Copy",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "journeys-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "E2E-04",
+      "spec": "e2e/journeys.spec.ts",
+      "testTitle": "E2E-04: Settings EUR currency + Cloud report share/import produces EUR UI on sender, USD UI on receiver, and identical numeric CSV",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "journeys-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "E2E-05",
+      "spec": "e2e/journeys.spec.ts",
+      "testTitle": "E2E-01 & E2E-05: navigate Home -> Allocations -> Cloud -> Infra Assets -> Inference -> Reports",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "journeys-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "E2E-06",
+      "spec": "e2e/stack.spec.ts",
+      "testTitle": "E2E-06: Allocation report Total header reconciles with independent API read over completed UTC day",
+      "additionalTestTitles": [
+        "E2E-06: Infra Assets report Total header reconciles with independent /assets object envelope",
+        "E2E-06: Cloud, External, and Inference reconcile completed-UTC-day API totals or strict disabled states"
+      ],
+      "project": "stack",
+      "fixtureProvenance": "e2e/stack/generate-seed.mjs + prom/prometheus:v2.55.1 + pinned opencost:1.121.5",
+      "owner": "stack-e2e",
+      "status": "blocked-runner",
+      "note": "Scheduled integration-off and integration-on matrix in .github/workflows/e2e-nightly.yaml provisions all five positive sources credential-free over completed UTC day (Allocation, Infra Assets, and model-labelled vLLM Inference via seeded Prometheus TSDB; Cloud Cost via disposable Athena JSON-RPC mock e2e/stack/athena-mock.mjs; External/Custom Cost via disposable Go gRPC plugin e2e/stack/custom-cost-plugin) plus strict disabled verification in integration-off. Local workstation Docker socket is permission-denied; executes in CI."
+    }
+  ]
+}

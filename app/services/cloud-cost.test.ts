@@ -121,32 +121,41 @@ describe("CloudCostService & CloudCostDayTotalsService", () => {
     expect(totals).toEqual({
       data: [{ date: "2026-12-09T00:00:00Z", cost: 15 }],
     });
+  });
 
-    // Unknown costMetric falls back to amortizedNetCost
+  // Known product regression (CL-04):
+  // costMetricToPropName omits AmortizedCost so CloudCostDayTotalsService silently
+  // falls back to amortizedNetCost instead of reading amortizedCost.
+  it.fails("CL-04 regression: CloudCostDayTotalsService reads amortizedCost when AmortizedCost is selected", async () => {
     vi.spyOn(client, "get").mockResolvedValueOnce({
       data: {
         data: {
           sets: [
             {
               window: { start: "2026-12-10T00:00:00Z" },
-              cloudCosts: { a: { amortizedNetCost: { cost: 9 } } },
+              cloudCosts: {
+                a: {
+                  amortizedNetCost: { cost: 9 },
+                  amortizedCost: { cost: 14 },
+                },
+              },
             },
           ],
         },
       },
     });
-    const fallback = await CloudCostDayTotalsService.fetchCloudCostData(
+    const res = await CloudCostDayTotalsService.fetchCloudCostData(
       "7d",
       "item",
       "AmortizedCost",
       [],
     );
-    expect(fallback).toEqual({
-      data: [{ date: "2026-12-10T00:00:00Z", cost: 9 }],
+    expect(res).toEqual({
+      data: [{ date: "2026-12-10T00:00:00Z", cost: 14 }],
     });
   });
 
-  it("coalesces concurrent CloudCostService calls and normalizes multi-filter order", async () => {
+  it("coalesces concurrent CloudCostService calls and normalizes multi-filter order and null filters", async () => {
     let resolveFn!: (v: unknown) => void;
     const pending = new Promise((r) => {
       resolveFn = r;
@@ -159,6 +168,7 @@ describe("CloudCostService & CloudCostDayTotalsService", () => {
       "ListCost",
       [
         { property: "service", value: "S3" },
+        { property: "service", value: "EC2" },
         { property: "provider", value: "AWS" },
       ],
     );
@@ -168,6 +178,7 @@ describe("CloudCostService & CloudCostDayTotalsService", () => {
       "ListCost",
       [
         { property: "provider", value: "AWS" },
+        { property: "service", value: "EC2" },
         { property: "service", value: "S3" },
       ],
     );
@@ -175,5 +186,15 @@ describe("CloudCostService & CloudCostDayTotalsService", () => {
     expect(getSpy).toHaveBeenCalledTimes(4);
     resolveFn({ data: { data: [] } });
     await Promise.all([p1, p2]);
+
+    // Null filters fallback
+    getSpy.mockResolvedValue({ data: { data: [] } });
+    const nullRes = await CloudCostService.fetchCloudCostData(
+      "48h",
+      "category",
+      "AmortizedNetCost",
+      null as unknown as { property: string; value: string }[],
+    );
+    expect(nullRes.tableTotal).toBeNull();
   });
 });

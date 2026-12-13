@@ -75,9 +75,13 @@ describe("CloudCostWidget", () => {
     fireEvent.click(screen.getByRole("button", { name: "Line chart" }));
     expect(screen.getByTestId("StackedAreaChart")).toBeInTheDocument();
 
-    // Sort by Name
+    // Sort by Name and assert exact row order
     fireEvent.click(screen.getByRole("button", { name: "Name" }));
+    let nameCells = screen.getAllByRole("row").slice(2).map((r) => r.querySelector("td")?.textContent);
+    expect(nameCells).toEqual(["GCP", "AWS"]);
     fireEvent.click(screen.getByRole("button", { name: "Name" }));
+    nameCells = screen.getAllByRole("row").slice(2).map((r) => r.querySelector("td")?.textContent);
+    expect(nameCells).toEqual(["AWS", "GCP"]);
 
     // Drill down from Provider -> Service by clicking AWS
     fireEvent.click(screen.getByText("AWS"));
@@ -108,10 +112,15 @@ describe("CloudCostWidget", () => {
     fireEvent.click(screen.getByRole("button", { name: "K8s Utilization" }));
     fireEvent.click(screen.getByRole("button", { name: "Total cost" }));
 
-    // Exercise chart tick/tooltip formatters if provided
+    // R12: assert top-10 + other chart data and formatter output
+    const barPoints = lastProps.StackedBarChart?.data as Array<{
+      key: string;
+      value: number;
+    }>;
+    expect(barPoints.some((p) => p.key === "other" && p.value === 5)).toBe(true);
     const opts = lastProps.StackedBarChart?.options;
-    opts?.axes?.left?.ticks?.formatter?.(123.45);
-    opts?.tooltip?.valueFormatter?.(123.45);
+    expect(opts?.axes?.left?.ticks?.formatter?.(123.45)).toBe("$123.45");
+    expect(opts?.tooltip?.valueFormatter?.(123.45)).toBe("$123.45");
   });
 
   it("paginates 30+ cloud rows, formats custom windows, and handles item modal failure", async () => {

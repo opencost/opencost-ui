@@ -57,7 +57,7 @@ describe("CostAllocationTable", () => {
     expect(screen.getByText("Unmounted PVs")).toBeInTheDocument();
     expect(screen.getByText("Totals")).toBeInTheDocument();
 
-    // Sort by CPU, GPU, RAM, PV, Efficiency, Total cost, and Name
+    // Sort by CPU, GPU, RAM, PV, Efficiency, Total cost, and Name — asserting DOM row order
     fireEvent.click(screen.getByRole("button", { name: "CPU" }));
     fireEvent.click(screen.getByRole("button", { name: "GPU" }));
     fireEvent.click(screen.getByRole("button", { name: "RAM" }));
@@ -65,7 +65,11 @@ describe("CostAllocationTable", () => {
     fireEvent.click(screen.getByRole("button", { name: "Efficiency" }));
     fireEvent.click(screen.getByRole("button", { name: "Total cost" }));
     fireEvent.click(screen.getByRole("button", { name: "Name" }));
+    const descNames = screen.getAllByRole("row").slice(2).map((r) => r.querySelector("td")?.textContent);
+    expect(descNames).toEqual(["apps", "Unmounted PVs", "__idle__"]);
     fireEvent.click(screen.getByRole("button", { name: "Name" }));
+    const ascNames = screen.getAllByRole("row").slice(2).map((r) => r.querySelector("td")?.textContent);
+    expect(ascNames).toEqual(["__idle__", "Unmounted PVs", "apps"]);
 
     // Drill down on apps -> controllerKind -> controller (kind:name) -> pod
     fireEvent.click(screen.getByText("apps"));

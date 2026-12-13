@@ -235,7 +235,7 @@ describe("legacy-util", () => {
     expect(parseFiltersFromUrl("malformed")).toEqual([]);
   });
 
-  it("shapes raw cloudCost items for graph, table rows, and totals", () => {
+  it("shapes raw cloudCost items for table rows and totals under the selected metric", () => {
     const shaped = formatSampleItemsForGraph({
       costMetric: "ListCost",
       data: {
@@ -267,10 +267,6 @@ describe("legacy-util", () => {
       },
     });
 
-    expect(shaped.graphData[0].items).toEqual([
-      { name: "aws/ec2/i-1", value: 10 },
-      { name: "aws/s3/b-1", value: 25 },
-    ]);
     // Sorted descending by selected metric (ListCost: 30 then 15)
     expect(shaped.tableRows.map((r) => [r.name, r.cost])).toEqual([
       ["aws/s3/b-1", 30],
@@ -297,5 +293,34 @@ describe("legacy-util", () => {
       },
     });
     expect(fallback.tableTotal.cost).toBe(7);
+  });
+
+  // Known product regression (CL-04, upstream PR #315):
+  // formatSampleItemsForGraph hardcodes item.netCost.cost in graphData instead of
+  // reading the selected costMetric property (e.g. listCost.cost under ListCost).
+  it.fails("CL-04 regression (PR #315): graphData uses the selected ListCost metric rather than netCost", () => {
+    const shaped = formatSampleItemsForGraph({
+      costMetric: "ListCost",
+      data: {
+        sets: [
+          {
+            window: {
+              start: "2026-12-09T00:00:00Z",
+              end: "2026-12-10T00:00:00Z",
+            },
+            cloudCosts: {
+              "aws/ec2/i-1": {
+                properties: { providerID: "i-1" },
+                netCost: { cost: 10, kubernetesPercent: 0.5 },
+                listCost: { cost: 15, kubernetesPercent: 0.6 },
+                amortizedNetCost: { cost: 12, kubernetesPercent: 0.5 },
+              },
+            },
+          },
+        ],
+      },
+    });
+
+    expect(shaped.graphData[0].items).toEqual([{ name: "aws/ec2/i-1", value: 15 }]);
   });
 });

@@ -50,15 +50,23 @@ export default defineConfig({
           functions: 90,
           statements: 90,
         },
-        "app/lib/{report-window-range,assets-api,legacy-util,share-encoding}.ts": {
-          branches: 90,
-        },
-        "app/types/report.ts": {
-          branches: 90,
-        },
-        "app/services/report-query.ts": {
-          branches: 90,
-        },
+        "app/lib/report-window-range.ts": { branches: 90 },
+        "app/lib/assets-api.ts": { branches: 90 },
+        "app/lib/legacy-util.ts": { branches: 90 },
+        "app/lib/share-encoding.ts": { branches: 90 },
+        "app/types/report.ts": { branches: 90 },
+        "app/services/report-query.ts": { branches: 90 },
+        "app/services/assets.ts": { branches: 90 },
+        "app/services/cloud-cost.ts": { branches: 90 },
+        "app/services/cloud-cost-day-totals.ts": { branches: 90 },
+        "app/services/external-costs.ts": { branches: 90 },
+        "app/services/report-filter-autocomplete.ts": { branches: 90 },
+        "app/components/dashboard-context.tsx": { branches: 90 },
+        "app/components/tutorial-wizard-context.tsx": { branches: 90 },
+        // SSR typeof-window guards leave 2 unreachable jsdom branches in these tiny contexts
+        "app/components/report-context.tsx": { branches: 88 },
+        "app/components/settings-context.tsx": { branches: 87 },
+        "app/components/theme-context.tsx": { branches: 84 },
         "app/components/*.tsx": {
           lines: 80,
           perFile: true,

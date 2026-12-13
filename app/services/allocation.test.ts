@@ -41,7 +41,7 @@ describe("AllocationService", () => {
       },
     });
 
-    // Reversed filter order hits the same cache entry
+    // Reversed filter order with same-property tie-breaker hits the same cache entry
     await AllocationService.fetchAllocation("7d", "namespace", {
       accumulate: "day",
       includeIdle: true,
@@ -52,6 +52,18 @@ describe("AllocationService", () => {
       ],
     });
     expect(getSpy).toHaveBeenCalledTimes(1);
+
+    // Same-property multiple values and empty filter array
+    await AllocationService.fetchAllocation("14d", "namespace", {
+      filters: [
+        { property: "namespace", value: "b" },
+        { property: "namespace", value: "a" },
+      ],
+    });
+    await AllocationService.fetchAllocation("14d", "namespace", {
+      filters: [],
+    });
+    expect(getSpy).toHaveBeenCalledTimes(3);
 
     // After 30s TTL expires, fetches again
     vi.advanceTimersByTime(30_001);
@@ -64,7 +76,7 @@ describe("AllocationService", () => {
         { property: "namespace", value: "apps" },
       ],
     });
-    expect(getSpy).toHaveBeenCalledTimes(2);
+    expect(getSpy).toHaveBeenCalledTimes(4);
   });
 
   it("coalesces identical in-flight requests and cleans up in-flight map on error", async () => {

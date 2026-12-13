@@ -63,12 +63,22 @@ describe("ReportResultsView", () => {
       },
     };
 
-    const chartTypes: ReportChartType[] = ["bar", "stackedBar", "line", "stackedArea", "pie", "table"];
+    const expectedRenderer: Record<ReportChartType, string | null> = {
+      bar: "BarChart",
+      stackedBar: "BarChart",
+      line: "LineChart",
+      stackedArea: "AreaChart",
+      pie: "PieChart",
+      table: null,
+    };
     const { rerender } = render(
       <ReportResultsView result={populated} loading={false} error={null} query={query} />,
     );
 
-    for (const chartType of chartTypes) {
+    for (const [chartType, rendererId] of Object.entries(expectedRenderer) as [
+      ReportChartType,
+      string | null,
+    ][]) {
       rerender(
         <ReportResultsView
           result={populated}
@@ -79,6 +89,12 @@ describe("ReportResultsView", () => {
       );
       expect(screen.getByText("Total Cost by Namespace")).toBeInTheDocument();
       expect(screen.getAllByText("$22.00").length).toBeGreaterThanOrEqual(1);
+      if (rendererId) {
+        expect(screen.getByTestId(rendererId)).toBeInTheDocument();
+      } else {
+        expect(screen.queryByTestId("BarChart")).not.toBeInTheDocument();
+        expect(screen.queryByTestId("PieChart")).not.toBeInTheDocument();
+      }
     }
 
     rerender(

@@ -13,6 +13,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "test:e2e:pr": "playwright test --project=ui-contract --project=ui-contract-chicago --project=accessibility",
+    "test:e2e:a11y": "playwright test --project=accessibility",
+    "test:e2e:stack": "playwright test --project=stack",
+    "test:e2e:demo": "playwright test --project=demo-smoke",
     "typecheck": "react-router typegen && tsc"
   },
   "dependencies": {
@@ -40,6 +45,8 @@
     "sass": "^1.97.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.0",
     "@react-router/dev": "7.14.1",
     "@tailwindcss/vite": "^4.2.2",
     "@testing-library/jest-dom": "6.9.1",

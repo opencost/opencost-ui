@@ -27,3 +27,6 @@ tilt_config.json
 .lighthouseci/
 
 coverage
+playwright-report/
+test-results/
+blob-report/

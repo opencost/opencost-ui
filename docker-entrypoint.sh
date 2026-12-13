@@ -62,14 +62,23 @@ if [ ! -e /etc/nginx/conf.d/default.nginx.conf ]; then
     : "${INFERENCE_PROXY_READ_TIMEOUT:=300s}"
     export INFERENCE_PROXY_READ_TIMEOUT
 
-    # Exit unless $2 (named $1) is a plain, readable file path.
+    # Exit unless $2 (named $1) is the absolute path of a readable regular
+    # file. nginx resolves relative paths against its own prefix, not the
+    # working directory, and loads the UI certificate and key only when a
+    # TLS connection needs them, so a directory or relative path would only
+    # fail later.
+    # -f follows symlinks, as in a mounted Kubernetes Secret.
     require_file() {
         case "$2" in
             *[!A-Za-z0-9._/-]*)
                 echo "error: $1 may only contain letters, digits, '.', '_', '-' and '/'" >&2
                 exit 1 ;;
+            /*) ;;
+            *)
+                echo "error: $1 ($2) must be an absolute path" >&2
+                exit 1 ;;
         esac
-        if [ ! -r "$2" ]; then
+        if [ ! -f "$2" ] || [ ! -r "$2" ]; then
             echo "error: $1 ($2) is not a readable file" >&2
             exit 1
         fi

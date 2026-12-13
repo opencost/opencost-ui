@@ -84,7 +84,7 @@ The container serves HTTPS when both `TLS_CERT_FILE` and `TLS_KEY_FILE` are set 
 - The UI port (`UI_PORT`, default `9090`) then serves HTTPS only. There is no plain HTTP listener and no redirect, so health checks such as `/healthz` must use HTTPS too.
 - TLS 1.2 and 1.3 are accepted.
 - nginx checks the certificate and key files for changes at most every 60 seconds and uses a rotated certificate (for example one renewed by cert-manager) without a restart.
-- Setting only one of the two variables, or a path that is not readable, stops the container at start with an error.
+- Setting only one of the two variables, or a path that is not the absolute path of a readable file, stops the container at start with an error.
 
 ```sh
 $ docker run -p 9090:9090 -v /path/to/tls:/tls:ro \

@@ -152,6 +152,20 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
       await page.getByLabel("Aggregate by").selectOption(agg);
       await expect(page.getByText(`asset-30d-${agg}`).first()).toBeVisible();
     }
+
+    // R04: Exercise Assets Time (accumulate) control and verify decoded accumulate param
+    expect(
+      api.requests.some((r) => r.path === "/assets" && r.params.accumulate === "true"),
+    ).toBe(true);
+    api.clear();
+    await page.getByLabel("Time").selectOption("false");
+    await expect
+      .poll(() =>
+        api.requests.some((r) => r.path === "/assets" && r.params.accumulate === "false"),
+      )
+      .toBe(true);
+    await page.getByLabel("Time").selectOption("true");
+    await expect(page.getByLabel("Time")).toHaveValue("true");
   });
 
   test("AS-08: Assets widget handles HTTP 500 error, empty state, stale-response race, and recovers", async ({

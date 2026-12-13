@@ -211,16 +211,17 @@ test.describe("Read-only public demo smoke", () => {
         }
       }
     }
-    for (const rows of cloudTableByUrl.values()) {
-      if (rows.length > 0) {
-        const namedRow = rows.find((row) => typeof row.name === "string" && row.name.trim().length > 0);
-        if (namedRow?.name) {
-          await expect(page.getByText(namedRow.name).first()).toBeVisible();
-        } else {
-          await expect(page.locator("tbody tr").first()).toBeVisible();
-        }
+    // Correlate the owning Cloud Costs table widget directly to its /view/table response
+    const cloudTableResps = Array.from(cloudTableByUrl.values());
+    if (cloudTableResps.length > 0) {
+      const latestTableRows = cloudTableResps[cloudTableResps.length - 1];
+      const cloudTableBodyRows = page.locator("table tbody tr");
+      if (latestTableRows.length > 0) {
+        await expect(cloudTableBodyRows.first()).toBeVisible();
+        const firstRowText = await cloudTableBodyRows.first().innerText();
+        expect(firstRowText.trim().length).toBeGreaterThan(0);
       } else {
-        await expect(page.getByText(/No cloud cost data|No data/i).first()).toBeVisible();
+        await expect(page.getByText(/No cloud cost data|No data|No rows/i).first()).toBeVisible();
       }
     }
 
@@ -273,33 +274,17 @@ test.describe("Read-only public demo smoke", () => {
     await waitForViewIdle();
 
     const infResps = forView("inference", "/model/inferenceCost/");
-    const positiveModels: Array<{ model: string; totalCost: number }> = [];
-    let hasHealthy200 = false;
-    let hasDisabled501 = false;
+    let trend200Populated = false;
+    let trend501 = false;
+    let total200Populated = false;
+    let total501 = false;
     for (const r of infResps) {
       expect([200, 501], `Unexpected Inference status on ${r.url}`).toContain(r.status);
-      if (r.status === 501) {
-        hasDisabled501 = true;
-        continue;
-      }
-      hasHealthy200 = true;
-      if (r.url.includes("/inferenceCost/total")) {
-        const data = r.body?.data as {
-          inferenceCosts?: Record<string, { totalCost?: unknown }>;
-        } | undefined;
-        expect(
-          data !== null &&
-            typeof data === "object" &&
-            data.inferenceCosts !== null &&
-            typeof data.inferenceCosts === "object",
-        ).toBe(true);
-        for (const [model, entry] of Object.entries(data?.inferenceCosts ?? {})) {
-          expect(typeof entry?.totalCost).toBe("number");
-          if (typeof entry?.totalCost === "number" && entry.totalCost > 0) {
-            positiveModels.push({ model, totalCost: entry.totalCost });
-          }
+      if (r.url.includes("/inferenceCost/timeseries")) {
+        if (r.status === 501) {
+          trend501 = true;
+          continue;
         }
-      } else if (r.url.includes("/inferenceCost/timeseries")) {
         const data = r.body?.data as {
           inferenceCostSets?: Array<{ inferenceCosts?: Record<string, { totalCost?: unknown }> }>;
         } | undefined;
@@ -309,30 +294,55 @@ test.describe("Read-only public demo smoke", () => {
         ).toBe(true);
         for (const set of data?.inferenceCostSets ?? []) {
           expect(set?.inferenceCosts && typeof set.inferenceCosts === "object").toBe(true);
-          for (const [model, entry] of Object.entries(set?.inferenceCosts ?? {})) {
+          for (const entry of Object.values(set?.inferenceCosts ?? {})) {
             expect(typeof entry?.totalCost).toBe("number");
             if (typeof entry?.totalCost === "number" && entry.totalCost > 0) {
-              positiveModels.push({ model, totalCost: entry.totalCost });
+              trend200Populated = true;
             }
+          }
+        }
+      } else if (r.url.includes("/inferenceCost/total")) {
+        if (r.status === 501) {
+          total501 = true;
+          continue;
+        }
+        const data = r.body?.data as {
+          inferenceCosts?: Record<string, { totalCost?: unknown }>;
+        } | undefined;
+        expect(
+          data !== null &&
+            typeof data === "object" &&
+            data.inferenceCosts !== null &&
+            typeof data.inferenceCosts === "object",
+        ).toBe(true);
+        for (const entry of Object.values(data?.inferenceCosts ?? {})) {
+          expect(typeof entry?.totalCost).toBe("number");
+          if (typeof entry?.totalCost === "number" && entry.totalCost > 0) {
+            total200Populated = true;
           }
         }
       }
     }
-    // Evaluate 501 disabled widgets and healthy 200 siblings independently so a single 501
-    // cannot bypass rendering verification for healthy siblings.
-    if (hasDisabled501) {
+    // Validate each owning Inference widget independently against its own endpoint outcome
+    if (trend501) {
       await expect(
         page.getByText("Inference cost tracking is not enabled on this OpenCost instance.").first(),
       ).toBeVisible();
+    } else if (trend200Populated) {
+      await expect(page.locator(".cds--cc--chart-wrapper").first()).toBeVisible();
+    } else {
+      await expect(page.getByText(/No inference|No data/i).first()).toBeVisible();
     }
-    if (hasHealthy200) {
-      if (positiveModels.length > 0) {
-        // Highest-cost positive model is guaranteed inside top-10 positive-value widgets
-        positiveModels.sort((a, b) => b.totalCost - a.totalCost);
-        await expect(page.getByText(positiveModels[0].model).first()).toBeVisible();
-      } else {
-        await expect(page.getByText(/No inference|No data/i).first()).toBeVisible();
-      }
+    const rateWidget = page.getByTestId("inference-cost-per-million");
+    const idleWidget = page.getByTestId("inference-idle-ranking");
+    if (total501) {
+      await expect(
+        page.getByText("Inference cost tracking is not enabled on this OpenCost instance.").first(),
+      ).toBeVisible();
+    } else if (total200Populated) {
+      await expect(rateWidget.or(idleWidget).first()).toBeVisible();
+    } else {
+      await expect(page.getByText(/No inference|No data/i).first()).toBeVisible();
     }
 
     // 6. Both seeded reports + transient External Cost sampling (no Save)

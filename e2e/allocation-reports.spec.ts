@@ -171,6 +171,22 @@ test.describe("Allocation reports (AL-01..10)", () => {
     await expect(page.locator(".recharts-legend-item", { hasText: "apps/cluster-east" })).toBeVisible();
     await expect(page.locator(".recharts-legend-item", { hasText: "batch/cluster-west" })).toBeVisible();
     await expect(page.getByText("$100.00").first()).toBeVisible();
+    const barRects = page.locator(".recharts-bar-rectangle");
+    await expect(barRects).toHaveCount(2);
+    // Poll until Recharts bar animation finishes and heights preserve exact 60:40 (1.5x) ratio
+    await expect
+      .poll(async () => {
+        const b0 = await barRects.nth(0).boundingBox();
+        const b1 = await barRects.nth(1).boundingBox();
+        if (!b0 || !b1 || b0.height <= 5 || b1.height <= 5) return 999;
+        return Math.abs(Math.max(b0.height, b1.height) / Math.min(b0.height, b1.height) - 1.5);
+      })
+      .toBeLessThan(0.15);
+    const bar0 = await barRects.nth(0).boundingBox();
+    await page.mouse.move(bar0!.x + bar0!.width / 2, bar0!.y + bar0!.height / 2);
+    const rcTooltip = page.locator(".recharts-default-tooltip").first();
+    await expect(rcTooltip).toContainText("apps/cluster-east : 60");
+    await expect(rcTooltip).toContainText("batch/cluster-west : 40");
     await page.locator("#report-chart-type").selectOption("pie");
     await expect(page.locator(".recharts-pie-sector")).toHaveCount(2);
     await expect(page.getByText("$100.00").first()).toBeVisible();

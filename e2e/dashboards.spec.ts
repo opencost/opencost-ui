@@ -233,17 +233,31 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
       persistedMatrix.length,
     );
 
-    // R02: Verify every saved widget renderer mounts non-empty visible content (data or explicit state)
+    // R02: Verify each of the 9 added widget types renders its type-specific owning UI or explicit state
     const gridItems = page.locator(".dashboard-grid > div");
     await expect(gridItems).toHaveCount(persistedMatrix.length);
-    for (let i = 0; i < persistedMatrix.length; i++) {
-      await expect(gridItems.nth(i)).toBeVisible();
-      await expect
-        .poll(async () => ((await gridItems.nth(i).textContent()) ?? "").trim().length)
-        .toBeGreaterThan(0);
+    const expectedWidgetSignatures: Array<[number, RegExp]> = [
+      [2, /Total|CPU|RAM|Storage/i], // summary-cards
+      [3, /Cloud Cost/i], // cloud-costs-chart
+      [4, /Cloud Cost|Provider|AWS/i], // cloud-costs-table
+      [5, /Cost Allocation|Allocation/i], // cost-allocation-chart
+      [6, /Allocation|Namespace|Total/i], // cost-allocation-table
+      [7, /Infrastructure Assets|Assets/i], // assets-visualization
+      [8, /AI Inference|Inference/i], // inference-cost-chart
+      [9, /1M Tokens|Tokens/i], // inference-cost-per-million
+      [10, /Idle/i], // inference-idle-ranking
+    ];
+    for (const [idx, pattern] of expectedWidgetSignatures) {
+      await expect(gridItems.nth(idx)).toBeVisible();
+      await expect(gridItems.nth(idx)).toContainText(pattern);
     }
 
-    // R02: Verify actual computed responsive grid widths across desktop (1280), tablet (768), mobile (390)
+    // R02: Verify actual CSS grid track counts (4 / 2 / 1) and span widths across breakpoints
+    const getGridTracks = () =>
+      page.evaluate(() => {
+        const grid = document.querySelector(".dashboard-grid");
+        return grid ? getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length : 0;
+      });
     const measureSpanWidths = async () => {
       const w1 = (await page.locator(".dashboard-grid-item-1").first().boundingBox())?.width ?? 0;
       const w2 = (await page.locator(".dashboard-grid-item-2").first().boundingBox())?.width ?? 0;
@@ -252,31 +266,49 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
       return { w1, w2, w3, w4 };
     };
     await page.setViewportSize({ width: 1280, height: 800 });
+    expect(await getGridTracks()).toBe(4);
     const desktop = await measureSpanWidths();
     expect(desktop.w4).toBeGreaterThan(desktop.w3);
     expect(desktop.w3).toBeGreaterThan(desktop.w2);
     expect(desktop.w2).toBeGreaterThan(desktop.w1);
 
     await page.setViewportSize({ width: 768, height: 1024 });
+    expect(await getGridTracks()).toBe(2);
     const tablet = await measureSpanWidths();
-    expect(tablet.w4).toBeGreaterThanOrEqual(tablet.w1);
+    expect(tablet.w4).toBeGreaterThan(tablet.w1);
 
     await page.setViewportSize({ width: 390, height: 844 });
-    const mobileGridTracks = await page.evaluate(() => {
-      const grid = document.querySelector(".dashboard-grid");
-      return grid ? getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length : 0;
-    });
-    // Single-column mobile breakpoint collapses .dashboard-grid to 1 CSS track
-    expect(mobileGridTracks).toBe(1);
+    expect(await getGridTracks()).toBe(1);
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // R02: Verify independent widget configuration, duplicate, and remove without mutating siblings
+    // R02: Exercise all 4 Configure Widget sizes (1..4), save Duplicate to inspect its distinct ID &
+    // copied config, then Remove the duplicate and verify original & siblings survive unchanged
     await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await page.locator(".cds--tile").first().click();
-    await page.getByLabel("Widget Size").selectOption("3");
+    for (const sz of ["1", "2", "4", "3"] as const) {
+      await page.locator(".cds--tile").first().click();
+      await page.getByLabel("Widget Size").selectOption(sz);
+    }
     const countBeforeDup = await page.getByRole("button", { name: "Duplicate" }).count();
     await page.getByRole("button", { name: "Duplicate" }).first().click();
     await expect(page.getByRole("button", { name: "Duplicate" })).toHaveCount(countBeforeDup + 1);
+    await page.getByRole("button", { name: "Save Layout" }).click();
+
+    const withDuplicate = await page.evaluate(() => {
+      const boards = JSON.parse(window.localStorage.getItem("opencost-dashboards-v2") || "[]");
+      const b = boards.find((x: { name: string }) => x.name === "Matrix Span Board");
+      return (b?.widgets ?? []).map((w: { id: string; type: string; gridSize: string }) => ({
+        id: w.id,
+        type: w.type,
+        gridSize: w.gridSize,
+      }));
+    });
+    expect(withDuplicate).toHaveLength(persistedMatrix.length + 1);
+    const duplicatedWidget = withDuplicate[withDuplicate.length - 1];
+    expect(duplicatedWidget.id).not.toBe(withDuplicate[0].id);
+    expect(duplicatedWidget.type).toBe(withDuplicate[0].type);
+    expect(duplicatedWidget.gridSize).toBe("3");
+
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.getByRole("button", { name: "Remove" }).last().click();
     await expect(page.getByRole("button", { name: "Duplicate" })).toHaveCount(countBeforeDup);
     await page.getByRole("button", { name: "Save Layout" }).click();
@@ -284,10 +316,17 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
     const afterEditSpans = await page.evaluate(() => {
       const boards = JSON.parse(window.localStorage.getItem("opencost-dashboards-v2") || "[]");
       const b = boards.find((x: { name: string }) => x.name === "Matrix Span Board");
-      return (b?.widgets ?? []).map((w: { gridSize: string }) => w.gridSize);
+      return (b?.widgets ?? []).map((w: { id: string; gridSize: string }) => ({
+        id: w.id,
+        gridSize: w.gridSize,
+      }));
     });
-    expect(afterEditSpans[0]).toBe("3");
-    expect(afterEditSpans.slice(2)).toEqual(allWidgetSpecs.map(([, span]) => span));
+    expect(afterEditSpans).toHaveLength(persistedMatrix.length);
+    expect(afterEditSpans[0].id).toBe(withDuplicate[0].id);
+    expect(afterEditSpans[0].gridSize).toBe("3");
+    expect(afterEditSpans.slice(2).map((w: { gridSize: string }) => w.gridSize)).toEqual(
+      allWidgetSpecs.map(([, span]) => span),
+    );
   });
 
   test("DB-13 & DB-14 (R03): real sender Share button -> clipboard URL -> isolated receiver Dismiss then Import + list/detail denial fallback", async ({

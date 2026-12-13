@@ -8,8 +8,8 @@
   "opencostApiPin": "ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e",
   "totalCases": 128,
   "statusSummary": {
-    "passing": 113,
-    "partial": 10,
+    "passing": 114,
+    "partial": 9,
     "unimplemented-product-gap": 2,
     "expected-failure": 2,
     "blocked-runner": 1
@@ -375,7 +375,7 @@
       "owner": "allocation-widgets-e2e",
       "status": "expected-failure",
       "expectedFailureTest": "e2e/allocation-widgets.spec.ts :: AW-12 (known product regression): late cancelled response must not clear newer table results",
-      "note": "Reproduced on main (6f832194) in app/components/cost-allocation-table.tsx:215-224; isolated via test.fail() armed only after W3C XHR loadend + microtask/scheduler/rAF consumer settlement."
+      "note": "Reproduced on main (6f832194) in app/components/cost-allocation-table.tsx:215-224; isolated via test.fail() armed only after CostAllocationTable load() finally observability hook acknowledges window=14d settlement plus animation frame."
     },
     {
       "id": "CH-01",
@@ -411,7 +411,11 @@
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "charts-e2e",
-      "status": "passing"
+      "status": "partial",
+      "unresolvedSubcases": [
+        "Long-label wrapping on Cloud/Assets sibling Carbon charts"
+      ],
+      "note": "Carbon Allocation 480px long-label unclipped tooltip ($20.00), Recharts 768px narrow long-label legend/tooltip ($20.00), and scheduled light/dark captures pass; Cloud/Assets sibling long-label wrapping tracked as partial."
     },
     {
       "id": "RP-01",
@@ -663,11 +667,7 @@
       "project": "ui-contract, ui-contract-chicago",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "allocation-reports-e2e",
-      "status": "partial",
-      "unresolvedSubcases": [
-        "Multidimensional grouped tooltip value conservation across Recharts hover interactions"
-      ],
-      "note": "Exact $24/$22/$23/$21 CPU+RAM totals, CSV row conservation, and multidimensional grouped (namespace,cluster) 2-series stackedBar + pie sector counts and $100.00 total conservation pass; Recharts hover tooltip conservation tracked as partial."
+      "status": "passing"
     },
     {
       "id": "AL-09",
@@ -757,7 +757,11 @@
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "assets-e2e",
-      "status": "passing"
+      "status": "partial",
+      "unresolvedSubcases": [
+        "Out-of-order Assets widget request overlap (widget unmounts filter panel during load)"
+      ],
+      "note": "HTTP 500 error, empty state, in-flight loading state, and $15.00 recovery pass; out-of-order overlap is prevented by filter-panel unmount during loading."
     },
     {
       "id": "AS-09",

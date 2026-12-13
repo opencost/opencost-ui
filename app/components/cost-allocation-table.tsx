@@ -226,6 +226,11 @@ export default function CostAllocationTable({
         setAllocationData([]);
       } finally {
         if (!cancelled) setLoading(false);
+        (
+          globalThis as unknown as {
+            __opencostAllocationLoadSettled?: (w: string, wasCancelled: boolean) => void;
+          }
+        ).__opencostAllocationLoadSettled?.(window, cancelled);
       }
     }
     load();

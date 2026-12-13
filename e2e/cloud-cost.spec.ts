@@ -126,17 +126,16 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
     ]);
 
     // CL-16 (R01): Cloud Cost report empty, malformed payload, independent table-only 500,
-    // independent graph-only 500, status-only 500, export suppression, and recovery + restored export
-    let mode: "empty" | "malformed" | "tableError" | "graphError" | "statusError" | "ok" = "empty";
+    // independent graph-only 500, no-download export suppression, and recovery + restored export
+    let mode: "empty" | "malformed" | "tableError" | "graphError" | "ok" = "empty";
+    let unexpectedDownloads = 0;
+    const downloadListener = () => {
+      unexpectedDownloads += 1;
+    };
+    page.on("download", downloadListener);
+
     await api.install({
       overrides: {
-        "/cloudCost/status": async (_req, route) => {
-          if (mode === "statusError") {
-            await route.fulfill({ status: 500, json: { code: 500, message: "Status down" } });
-            return;
-          }
-          await route.fulfill({ status: 200, json: { code: 200, data: [] } });
-        },
         "/cloudCost/view/graph": async (_req, route) => {
           if (mode === "empty") {
             await route.fulfill({ status: 200, json: { code: 200, data: [] } });
@@ -150,7 +149,7 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
             await route.fulfill({ status: 500, json: { code: 500, message: "Cloud graph down" } });
             return;
           }
-          // In tableError / statusError / ok modes, graph succeeds (200)
+          // In tableError / ok modes, graph succeeds (200)
           await route.fulfill({
             status: 200,
             json: {
@@ -199,66 +198,98 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
         return win === expectedWindow;
       });
 
-    // Empty state: today -> exact 2026-03-09..2026-03-09 window (differs from default yesterday), Export suppressed
-    const emptyResp = waitCloudEndpoint(
+    // Empty state: today -> await BOTH table + graph for exact window, assert no download on Export
+    const emptyTable = waitCloudEndpoint(
       "/cloudCost/view/table",
       "2026-03-09T00:00:00Z,2026-03-09T23:59:59Z",
       200,
     );
+    const emptyGraph = waitCloudEndpoint(
+      "/cloudCost/view/graph",
+      "2026-03-09T00:00:00Z,2026-03-09T23:59:59Z",
+      200,
+    );
     await page.locator("#report-window-preset").selectOption("today");
-    expect((await (await emptyResp).json()).data).toEqual([]);
+    expect((await (await emptyTable).json()).data).toEqual([]);
+    expect((await (await emptyGraph).json()).data).toEqual([]);
     await expect(page.getByText(/No data|Total:\s*\$0\.00/i).first()).toBeVisible();
     await page.getByRole("button", { name: "Export" }).click();
     await expect(page.getByText("Run report before exporting.")).toBeVisible();
+    expect(unexpectedDownloads).toBe(0);
 
-    // Malformed payload: last7 -> exact 2026-03-03..2026-03-09 window, Export suppressed
+    // Malformed payload: last7 -> await BOTH table + graph for exact window, assert no download on Export
     mode = "malformed";
-    const malformedResp = waitCloudEndpoint(
+    const malTable = waitCloudEndpoint(
       "/cloudCost/view/table",
       "2026-03-03T00:00:00Z,2026-03-09T23:59:59Z",
       200,
     );
+    const malGraph = waitCloudEndpoint(
+      "/cloudCost/view/graph",
+      "2026-03-03T00:00:00Z,2026-03-09T23:59:59Z",
+      200,
+    );
     await page.locator("#report-window-preset").selectOption("last7");
-    expect((await (await malformedResp).json()).data).toBeNull();
+    expect((await (await malTable).json()).data).toBeNull();
+    expect((await (await malGraph).json()).data).toBeNull();
     await expect(page.getByText(/No data|Total:\s*\$0\.00|error/i).first()).toBeVisible();
     await page.getByRole("button", { name: "Export" }).click();
     await expect(page.getByText("Run report before exporting.")).toBeVisible();
+    expect(unexpectedDownloads).toBe(0);
 
-    // Independent table-only HTTP 500 (graph returns 200): last14 -> exact 2026-02-24..2026-03-09 window
+    // Independent table-only HTTP 500 (graph returns 200): last14 -> await BOTH, assert no download
     mode = "tableError";
     const tableErrResp = waitCloudEndpoint(
       "/cloudCost/view/table",
       "2026-02-24T00:00:00Z,2026-03-09T23:59:59Z",
       500,
     );
+    const tableErrGraphResp = waitCloudEndpoint(
+      "/cloudCost/view/graph",
+      "2026-02-24T00:00:00Z,2026-03-09T23:59:59Z",
+      200,
+    );
     await page.locator("#report-window-preset").selectOption("last14");
-    await tableErrResp;
+    await Promise.all([tableErrResp, tableErrGraphResp]);
     await expect(page.getByText(/500|failed|error/i).first()).toBeVisible();
     await page.getByRole("button", { name: "Export" }).click();
     await expect(page.getByText("Run report before exporting.")).toBeVisible();
+    expect(unexpectedDownloads).toBe(0);
 
-    // Independent graph-only HTTP 500 (table returns 200): last30 -> exact 2026-02-08..2026-03-09 window
+    // Independent graph-only HTTP 500 (table returns 200): last30 -> await BOTH
     mode = "graphError";
     const graphErrResp = waitCloudEndpoint(
       "/cloudCost/view/graph",
       "2026-02-08T00:00:00Z,2026-03-09T23:59:59Z",
       500,
     );
+    const graphErrTableResp = waitCloudEndpoint(
+      "/cloudCost/view/table",
+      "2026-02-08T00:00:00Z,2026-03-09T23:59:59Z",
+      200,
+    );
     await page.locator("#report-window-preset").selectOption("last30");
-    await graphErrResp;
+    await Promise.all([graphErrResp, graphErrTableResp]);
     await expect(page.getByText(/500|failed|error/i).first()).toBeVisible();
 
-    // Recovery: yesterday -> exact 2026-03-08..2026-03-08 window, Export re-enabled and parses cleanly
+    // Recovery: yesterday -> await BOTH, remove adverse download guard, verify restored CSV export
+    page.off("download", downloadListener);
     mode = "ok";
-    const okResp = waitCloudEndpoint(
+    const okTable = waitCloudEndpoint(
       "/cloudCost/view/table",
       "2026-03-08T00:00:00Z,2026-03-08T23:59:59Z",
       200,
     );
+    const okGraph = waitCloudEndpoint(
+      "/cloudCost/view/graph",
+      "2026-03-08T00:00:00Z,2026-03-08T23:59:59Z",
+      200,
+    );
     await page.locator("#report-window-preset").selectOption("yesterday");
-    expect((await (await okResp).json()).data).toEqual([
+    expect((await (await okTable).json()).data).toEqual([
       { name: "AWS", cost: 150, kubernetesPercent: 0.5 },
     ]);
+    await okGraph;
     await expect(page.getByText("$150.00").first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Export" })).toBeEnabled();
     const [recoveredDownload] = await Promise.all([

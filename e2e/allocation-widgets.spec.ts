@@ -293,6 +293,12 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     await expect(longTooltip).toBeVisible();
     await expect(longTooltip).toContainText(longLabel);
     await expect(longTooltip).toContainText("$20.00");
+    // Verify tooltip content is not clipped horizontally at 480px narrow viewport
+    const tooltipClip = await longTooltip.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(tooltipClip.scrollWidth).toBeLessThanOrEqual(tooltipClip.clientWidth + 2);
 
     // R05 (CH-04): Sibling Recharts renderer on Allocation Report at narrow 768px viewport with long label
     await page.setViewportSize({ width: 768, height: 800 });
@@ -304,7 +310,14 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     await expect(rechartsSurface).toBeVisible();
     const rcBox = await rechartsSurface.boundingBox();
     expect(rcBox && rcBox.width > 100 && rcBox.width <= 768).toBe(true);
-    await expect(page.locator(".recharts-bar").first()).toBeAttached();
+    await expect(page.locator(".recharts-legend-item", { hasText: longLabel })).toBeVisible();
+    const rcBar = page.locator(".recharts-bar-rectangle").first();
+    await expect(rcBar).toBeAttached();
+    const rcBarBox = await rcBar.boundingBox();
+    if (rcBarBox && rcBarBox.width > 0 && rcBarBox.height > 0) {
+      await page.mouse.move(rcBarBox.x + rcBarBox.width / 2, rcBarBox.y + rcBarBox.height / 2);
+      await expect(page.locator(".recharts-default-tooltip").first()).toContainText("$20.00");
+    }
     await page.setViewportSize({ width: 1280, height: 800 });
   });
 
@@ -480,52 +493,24 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
         },
       });
 
-      // R10: Instrument the browser's XMLHttpRequest for the exact stale window=14d call so our
-      // synchronization promise resolves strictly inside the browser's W3C `loadend` event
-      // (after axios's onloadend resolves AllocationService.fetchAllocation) followed by microtask
-      // drain + scheduler macrotask + two animation frames, working identically whether a fixed
-      // consumer ignores stale A without DOM mutation or the buggy consumer clears the table.
+      // R10: Register a non-behavioral testability callback on globalThis invoked from
+      // CostAllocationTable's load() finally block when the stale window=14d call settles.
+      // Works identically whether the buggy consumer clears the table or a fixed consumer
+      // ignores stale data without mutating the DOM.
       await page.addInitScript(() => {
-        const origOpen = XMLHttpRequest.prototype.open;
-        const origSend = XMLHttpRequest.prototype.send;
         let resolveSettled: (() => void) | null = null;
-        (window as unknown as Record<string, unknown>).__aw12StaleConsumerSettled =
+        (globalThis as unknown as Record<string, unknown>).__aw12ConsumerSettled =
           new Promise<void>((r) => {
             resolveSettled = r;
           });
-        XMLHttpRequest.prototype.open = function (
-          this: XMLHttpRequest & { __aw12Url?: string },
-          method: string,
-          url: string | URL,
-          ...rest: unknown[]
-        ) {
-          this.__aw12Url = String(url);
-          return (origOpen as (...a: unknown[]) => unknown).call(this, method, url, ...rest);
-        };
-        XMLHttpRequest.prototype.send = function (
-          this: XMLHttpRequest & { __aw12Url?: string },
-          body?: Document | XMLHttpRequestBodyInit | null,
-        ) {
-          if (
-            this.__aw12Url &&
-            this.__aw12Url.includes("/allocation/compute") &&
-            this.__aw12Url.includes("window=14d")
-          ) {
-            this.addEventListener(
-              "loadend",
-              () => {
-                Promise.resolve()
-                  .then(() => Promise.resolve())
-                  .then(() => {
-                    setTimeout(() => {
-                      requestAnimationFrame(() => requestAnimationFrame(() => resolveSettled?.()));
-                    }, 0);
-                  });
-              },
-              { once: true },
-            );
+        (
+          globalThis as unknown as {
+            __opencostAllocationLoadSettled?: (w: string, wasCancelled: boolean) => void;
           }
-          return origSend.call(this, body);
+        ).__opencostAllocationLoadSettled = (w: string) => {
+          if (w === "14d") {
+            requestAnimationFrame(() => resolveSettled?.());
+          }
         };
       });
 
@@ -546,8 +531,7 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       await slowResp.finished();
       await page.evaluate(
         () =>
-          (window as unknown as { __aw12StaleConsumerSettled: Promise<void> })
-            .__aw12StaleConsumerSettled,
+          (globalThis as unknown as { __aw12ConsumerSettled: Promise<void> }).__aw12ConsumerSettled,
       );
 
       // Arm expected failure ONLY for the precise post-stale application-state assertion

@@ -164,10 +164,16 @@ test.describe("Read-only public demo smoke", () => {
     await expect
       .poll(async () => {
         const c = forView("cloud", "/model/cloudCost");
+        const tableAggs = new Set(
+          c
+            .filter((r) => r.url.includes("/view/table"))
+            .map((r) => new URL(r.url).searchParams.get("aggregate") ?? "provider"),
+        );
         return (
           c.some((r) => r.url.includes("/view/totals")) &&
-          c.some((r) => r.url.includes("/view/table")) &&
-          c.some((r) => r.url.includes("/view/graph"))
+          c.some((r) => r.url.includes("/view/graph")) &&
+          tableAggs.has("provider") &&
+          tableAggs.has("service")
         );
       })
       .toBe(true);
@@ -175,18 +181,31 @@ test.describe("Read-only public demo smoke", () => {
 
     const cloudResps = forView("cloud", "/model/cloudCost");
     expect(failedRequests.filter((f) => f.view === "cloud")).toEqual([]);
-    const cloudTableByUrl = new Map<string, Array<{ name?: string; cost?: number }>>();
+    type CloudTableRow = { name?: string; labelName?: string; cost?: number };
+    const cloudTableByAggregate = new Map<
+      string,
+      { status: number; rows: CloudTableRow[] }
+    >();
+    const cloudGraphByAggregate = new Map<string, number>();
+    const cloudTotalsByAggregate = new Map<string, number>();
+    let cloudStatusHttp: number | null = null;
+
     for (const r of cloudResps) {
       expect([200, 404, 501], `Unexpected Cloud Cost status on ${r.url}`).toContain(r.status);
+      const agg = new URL(r.url).searchParams.get("aggregate") ?? "provider";
+      if (r.url.includes("/status")) {
+        cloudStatusHttp = r.status;
+      }
       if (r.status === 200) {
         if (r.url.includes("/view/table")) {
           expect(Array.isArray(r.body?.data), `Expected array data on ${r.url}`).toBe(true);
-          const rows = (r.body?.data as Array<{ name?: string; cost?: unknown }>) ?? [];
+          const rows = (r.body?.data as Array<{ name?: string; labelName?: string; cost?: unknown }>) ?? [];
           for (const row of rows) {
             expect(typeof row?.cost).toBe("number");
           }
-          cloudTableByUrl.set(r.url, rows as Array<{ name?: string; cost?: number }>);
+          cloudTableByAggregate.set(agg, { status: r.status, rows: rows as CloudTableRow[] });
         } else if (r.url.includes("/view/graph")) {
+          cloudGraphByAggregate.set(agg, r.status);
           expect(Array.isArray(r.body?.data), `Expected array data on ${r.url}`).toBe(true);
           for (const bucket of (r.body?.data as Array<{ start?: unknown; items?: Array<{ cost?: unknown }> }>) ?? []) {
             expect(typeof bucket?.start).toBe("string");
@@ -196,6 +215,7 @@ test.describe("Read-only public demo smoke", () => {
             }
           }
         } else if (r.url.includes("/view/totals")) {
+          cloudTotalsByAggregate.set(agg, r.status);
           const totalsData = r.body?.data as { combined?: { cost?: unknown } } | undefined;
           expect(
             totalsData !== null &&
@@ -209,18 +229,66 @@ test.describe("Read-only public demo smoke", () => {
           const cloudData = r.body?.data as { sets?: unknown } | undefined;
           expect(Array.isArray(cloudData?.sets), `Expected data.sets array on ${r.url}`).toBe(true);
         }
+      } else if (r.url.includes("/view/table")) {
+        cloudTableByAggregate.set(agg, { status: r.status, rows: [] });
+      } else if (r.url.includes("/view/graph")) {
+        cloudGraphByAggregate.set(agg, r.status);
+      } else if (r.url.includes("/view/totals")) {
+        cloudTotalsByAggregate.set(agg, r.status);
       }
     }
-    // Correlate each Cloud /view/table response to its owning table rows (excluding summary Totals rows)
-    for (const [, rows] of cloudTableByUrl.entries()) {
-      const cloudDataRows = page
+
+    // Correlate each decoded Cloud aggregate query ("provider" -> combined CloudCostWidget,
+    // "service" -> standalone CloudCostTableWidget) and its full endpoint set to its owning card.
+    const providerCard = page
+      .locator(".v2-widget-card")
+      .filter({ hasText: /Cloud Cost/i })
+      .filter({ hasNotText: "Cloud Costs Table" })
+      .first();
+    const serviceCard = page
+      .locator(".v2-widget-card")
+      .filter({ hasText: "Cloud Costs Table" })
+      .first();
+    const cloudConsumers = [
+      {
+        agg: "provider",
+        card: providerCard,
+        allOk:
+          cloudTableByAggregate.get("provider")?.status === 200 &&
+          cloudGraphByAggregate.get("provider") === 200 &&
+          cloudTotalsByAggregate.get("provider") === 200 &&
+          (cloudStatusHttp === null || cloudStatusHttp === 200),
+      },
+      {
+        agg: "service",
+        card: serviceCard,
+        allOk:
+          cloudTableByAggregate.get("service")?.status === 200 &&
+          cloudTotalsByAggregate.get("service") === 200,
+      },
+    ];
+    for (const { agg, card, allOk } of cloudConsumers) {
+      const tableOutcome = cloudTableByAggregate.get(agg);
+      expect(tableOutcome, `Missing /view/table response for aggregate=${agg}`).toBeDefined();
+      const owningDataRows = card
         .locator("table tbody tr")
         .filter({ hasNotText: /^Totals\b/i });
-      if (rows.length > 0) {
-        await expect(cloudDataRows.first()).toBeVisible();
-        await expect(cloudDataRows.first()).toContainText(/\$\d/);
+      if (allOk && tableOutcome!.rows.length > 0) {
+        const topRow = [...tableOutcome!.rows].sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0))[0];
+        const expectedName = String(topRow.labelName || topRow.name || "");
+        const expectedCost = (topRow.cost ?? 0).toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
+        await expect(owningDataRows.first()).toBeVisible();
+        if (expectedName) {
+          await expect(owningDataRows.first()).toContainText(expectedName);
+        }
+        await expect(owningDataRows.first()).toContainText(expectedCost);
       } else {
-        await expect(page.getByText(/No cloud cost data|No data|No rows/i).first()).toBeVisible();
+        await expect(
+          card.getByText(/No cloud cost data|No data|No rows|not enabled|error/i).first(),
+        ).toBeVisible();
       }
     }
 

@@ -7,17 +7,39 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
     page,
     api,
   }) => {
+    const winMultiplier: Record<string, number> = {
+      today: 1,
+      yesterday: 2,
+      "24h": 3,
+      "48h": 4,
+      week: 5,
+      lastweek: 6,
+      "14d": 7,
+      "7d": 1,
+    };
+    const winKeyMap: Record<string, string> = {
+      today: "m-today",
+      yesterday: "m-yest",
+      "24h": "m-24h",
+      "48h": "m-48h",
+      week: "m-week",
+      lastweek: "m-lweek",
+      "14d": "m-14d",
+      "7d": "mistral-7b",
+    };
     await api.install({
       overrides: {
         "/inferenceCost/timeseries": async (req, route) => {
           const agg = req.params.aggregate || "model_name";
+          const win = req.params.window || "7d";
           const basisScale = req.params.costBasis === "usage" ? 0.5 : 1;
+          const mult = winMultiplier[win] ?? 1;
           const keyA =
             agg === "model_version"
               ? "v2.1"
               : agg === "workload_type"
                 ? "batch-infer"
-                : "mistral-7b";
+                : winKeyMap[win] ?? "mistral-7b";
           await route.fulfill({
             status: 200,
             json: {
@@ -28,11 +50,11 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
                     window: { start: "2026-12-10T00:00:00Z", end: "2026-12-11T00:00:00Z" },
                     inferenceCosts: {
                       [keyA]: {
-                        totalCost: 240 * basisScale,
+                        totalCost: 240 * basisScale * mult,
                         totalTokens: 20_000_000,
-                        costPerMillionTokens: 12 * basisScale,
-                        inputCostPerMillionTokens: 4 * basisScale,
-                        outputCostPerMillionTokens: 18 * basisScale,
+                        costPerMillionTokens: 12 * basisScale * mult,
+                        inputCostPerMillionTokens: 4 * basisScale * mult,
+                        outputCostPerMillionTokens: 18 * basisScale * mult,
                       },
                     },
                   },
@@ -43,14 +65,15 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
         },
         "/inferenceCost/total": async (req, route) => {
           const basisScale = req.params.costBasis === "usage" ? 0.5 : 1;
-          const winScale = req.params.window === "24h" ? 2 : 1;
+          const win = req.params.window || "7d";
+          const winScale = winMultiplier[win] ?? 1;
           const agg = req.params.aggregate || "model_name";
           const primaryKey =
             agg === "model_version"
               ? "v2.1"
               : agg === "workload_type"
                 ? "batch-infer"
-                : "mistral-7b";
+                : winKeyMap[win] ?? "mistral-7b";
           await route.fulfill({
             status: 200,
             json: {
@@ -89,6 +112,32 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
 
     // Expand filters on the trend widget
     await page.getByRole("button", { name: "Toggle filter options" }).first().click();
+
+    // All 8 Trend Windows with discriminating series keys
+    const trendWin = page.locator("#inference-trend-window");
+    for (const [win, expectedKey, expectFetch] of [
+      ["today", "m-today", true],
+      ["yesterday", "m-yest", true],
+      ["24h", "m-24h", true],
+      ["48h", "m-48h", true],
+      ["week", "m-week", true],
+      ["lastweek", "m-lweek", true],
+      ["14d", "m-14d", true],
+      ["7d", "mistral-7b", false],
+    ] as const) {
+      api.clear();
+      await trendWin.selectOption(win);
+      if (expectFetch) {
+        await expect
+          .poll(() =>
+            api.requests.some(
+              (r) => r.path === "/inferenceCost/timeseries" && r.params.window === win,
+            ),
+          )
+          .toBe(true);
+      }
+      await expect(page.getByText(expectedKey).first()).toBeVisible();
+    }
 
     // All 3 Aggregate-by options (note: returning to initial model_name may be served from service cache)
     const trendAgg = page.locator("#inference-trend-aggregate");
@@ -193,16 +242,27 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
 
     const rateWin = page.locator("select[id*='cost-per-million'][id*='window'], select[id*='cpm'][id*='window']").first();
     await expect(rateWin).toBeVisible();
-    api.clear();
-    await rateWin.selectOption("24h");
-    await expect
-      .poll(() =>
-        api.requests.some((r) => r.path === "/inferenceCost/total" && r.params.window === "24h"),
-      )
-      .toBe(true);
-    await expect(rateWidget).toContainText("$24.000");
-    await rateWin.selectOption("7d");
-    await expect(rateWidget).toContainText("$12.000");
+    for (const [win, expectedRate, expectFetch] of [
+      ["today", "$12.000", true],
+      ["yesterday", "$24.000", true],
+      ["24h", "$36.000", true],
+      ["48h", "$48.000", true],
+      ["week", "$60.000", true],
+      ["lastweek", "$72.000", true],
+      ["14d", "$84.000", true],
+      ["7d", "$12.000", false],
+    ] as const) {
+      api.clear();
+      await rateWin.selectOption(win);
+      if (expectFetch) {
+        await expect
+          .poll(() =>
+            api.requests.some((r) => r.path === "/inferenceCost/total" && r.params.window === win),
+          )
+          .toBe(true);
+      }
+      await expect(rateWidget).toContainText(expectedRate);
+    }
 
     const rateAgg = page.locator("select[id*='cost-per-million'][id*='aggregate'], select[id*='cpm'][id*='aggregate']").first();
     await expect(rateAgg).toBeVisible();
@@ -215,12 +275,36 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
       await expect(rateWidget).toContainText(expectedKey);
     }
 
-    // Exercise AI Inference Idle Cost widget sort, order, and window controls
+    // Exercise AI Inference Idle Cost widget all 8 windows, all 3 groupings, sort, and order controls
     await filterButtons.nth(2).click();
+    const idleWin = page.locator("#inference-idle-window");
+    const idleAgg = page.locator("#inference-idle-aggregate");
     const idleSort = page.getByLabel("Sort by").first();
     const idleOrder = page.getByLabel("Order").first();
-    const idleItems = page.getByTestId("inference-idle-ranking").locator("li");
+    const idleRanking = page.getByTestId("inference-idle-ranking");
+    const idleItems = idleRanking.locator("li");
     await expect(idleItems.first()).toContainText("mistral-7b");
+    for (const [win, expectedKey] of [
+      ["today", "m-today"],
+      ["yesterday", "m-yest"],
+      ["24h", "m-24h"],
+      ["48h", "m-48h"],
+      ["week", "m-week"],
+      ["lastweek", "m-lweek"],
+      ["14d", "m-14d"],
+      ["7d", "mistral-7b"],
+    ] as const) {
+      await idleWin.selectOption(win);
+      await expect(idleRanking).toContainText(expectedKey);
+    }
+    for (const [agg, expectedKey] of [
+      ["model_version", "v2.1"],
+      ["workload_type", "batch-infer"],
+      ["model_name", "mistral-7b"],
+    ] as const) {
+      await idleAgg.selectOption(agg);
+      await expect(idleRanking).toContainText(expectedKey);
+    }
     await idleOrder.selectOption("asc");
     await expect(idleItems.first()).toContainText("llama-3-70b");
     await idleSort.selectOption("idleFraction");

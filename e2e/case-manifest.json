@@ -8,8 +8,8 @@
   "opencostApiPin": "ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e",
   "totalCases": 128,
   "statusSummary": {
-    "passing": 116,
-    "partial": 7,
+    "passing": 119,
+    "partial": 4,
     "unimplemented-product-gap": 2,
     "expected-failure": 2,
     "blocked-runner": 1
@@ -412,7 +412,7 @@
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "charts-e2e",
       "status": "passing",
-      "note": "Carbon Allocation 480px long-label unclipped tooltip ($20.00), Recharts 768px narrow long-label legend and unclipped exact tooltip (longLabel : 20), Cloud Costs and Assets 480px narrow long-label checks, and scheduled light/dark captures pass."
+      "note": "Carbon Allocation 480px long-label unclipped tooltip ($20.00), Recharts 768px narrow long-label legend and unclipped exact tooltip (longLabel : 20), Cloud Costs 480px bar hover ($150.00), Assets 480px bar hover (very-long-prod... / y-value 20) plus owning chart Tabular representation full 60-char key check, and scheduled light/dark captures pass."
     },
     {
       "id": "RP-01",
@@ -624,11 +624,8 @@
       "project": "ui-contract, ui-contract-chicago",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "allocation-reports-e2e",
-      "status": "partial",
-      "unresolvedSubcases": [
-        "Custom label/annotation key grouping combinations beyond ordered namespace,cluster"
-      ],
-      "note": "Ordered multi-grouping (namespace,cluster), all Measure/Granularity enums, fixed-clock Last 14/30 UTC windows, and all 6 chart visualizers are verified; custom label/annotation key grouping matrix tracked as partial."
+      "status": "passing",
+      "note": "All report groupings, custom label/annotation key save-reopen persistence, ordered multi-grouping (namespace,cluster), all Measure/Granularity enums, fixed-clock Last 14/30 UTC windows, and all 6 chart visualizers are verified."
     },
     {
       "id": "AL-05",
@@ -904,28 +901,22 @@
     {
       "id": "CL-10",
       "spec": "e2e/cloud-cost.spec.ts",
-      "testTitle": "CL-12..16 (R05): Cloud Cost report creation, autocomplete, and full parsed CSV export",
-      "project": "ui-contract, ui-contract-chicago",
+      "testTitle": "CL-01..09 (R04): all 4 Cost Metrics and all 6 Breakdowns send decoded params and update visible totals",
+      "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "cloud-cost-e2e",
-      "status": "partial",
-      "unresolvedSubcases": [
-        "Standalone Cloud Cost summary-card failure and recovery states"
-      ],
-      "note": "Cloud Cost dashboard metrics/breakdowns and report creation/autocomplete/CSV export are passing; standalone summary-card error/recovery states tracked as partial."
+      "status": "passing",
+      "note": "Cloud Cost dashboard summary totals/status independent 500 failure and recovery states verified on /dashboard/3."
     },
     {
       "id": "CL-11",
       "spec": "e2e/cloud-cost.spec.ts",
-      "testTitle": "CL-12..16 (R05): Cloud Cost report creation, autocomplete, and full parsed CSV export",
-      "project": "ui-contract, ui-contract-chicago",
+      "testTitle": "CL-01..09 (R04): all 4 Cost Metrics and all 6 Breakdowns send decoded params and update visible totals",
+      "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "cloud-cost-e2e",
-      "status": "partial",
-      "unresolvedSubcases": [
-        "Standalone Cloud Cost widget window/control permutations outside combined dashboard"
-      ],
-      "note": "Combined Cloud Cost dashboard and Cloud Cost report are passing; standalone Cloud Cost widget control permutations tracked as partial."
+      "status": "passing",
+      "note": "Standalone Cloud Costs Table widget Date range, Breakdown, and Cost metric controls verified with decoded query params and owning rows on /dashboard/3."
     },
     {
       "id": "CL-12",

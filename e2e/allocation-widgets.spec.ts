@@ -111,6 +111,20 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     await aggCombo.press("Enter");
     await expect(page.getByRole("cell", { name: "ns-7d-day-annotation:owner" })).toBeVisible();
 
+    // AW-04: Clearing the Aggregate by ComboBox must not send an empty aggregate param and preserves current selection
+    api.clear();
+    const clearAggBtn = page
+      .locator(".cds--combo-box")
+      .filter({ has: page.locator("#chart-alloc-aggregate") })
+      .getByRole("button", { name: /Clear selected item/i });
+    await expect(clearAggBtn).toBeVisible();
+    await clearAggBtn.click();
+    await aggCombo.press("Enter");
+    expect(
+      api.requests.some((r) => r.path === "/allocation/compute" && !r.params.aggregate),
+    ).toBe(false);
+    await expect(page.getByRole("cell", { name: "ns-7d-day-annotation:owner" })).toBeVisible();
+
     expect(api.unhandled).toEqual([]);
   });
 
@@ -468,8 +482,19 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       clientWidth: el.clientWidth,
     }));
     expect(assetsClip.scrollWidth).toBeLessThanOrEqual(assetsClip.clientWidth + 2);
-    // Full untruncated 60-char identifier remains accessible in the Assets widget table/card
-    await expect(page.getByText(longLabel).first()).toBeVisible();
+    // Verify the owning Assets bar chart itself preserves the full untruncated 60-char identifier
+    // and exact amount (20) in its own Carbon Tabular representation dialog (not page-global cards).
+    const assetsShowAsTableBtn = assetsBarChart
+      .locator('.cds--cc--toolbar button[aria-label="Show as table"]')
+      .first();
+    await expect(assetsShowAsTableBtn).toBeVisible();
+    await assetsShowAsTableBtn.click();
+    const assetsTableModal = page.getByRole("dialog", { name: "Tabular representation" });
+    await expect(assetsTableModal).toBeVisible();
+    await expect(
+      assetsTableModal.getByRole("row", { name: `${longLabel} ${longLabel} 20` }),
+    ).toBeVisible();
+    await assetsTableModal.getByRole("button", { name: /Close/i }).first().click();
     await page.setViewportSize({ width: 1280, height: 800 });
   });
 

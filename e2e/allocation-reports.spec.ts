@@ -116,6 +116,38 @@ test.describe("Allocation reports (AL-01..10)", () => {
       await expect(page.getByRole("cell", { name: `namespace-${gran}-totalCost` })).toBeVisible();
     }
 
+    // AL-04: Exercise report primary grouping presets + custom label/annotation key + Save & reopen persistence
+    const primaryGrouping = page.locator("#report-grouping-0");
+    for (const [label, agg] of [
+      ["Cluster", "cluster"],
+      ["Node", "node"],
+      ["Controller Kind", "controllerKind"],
+      ["Controller", "controller"],
+      ["Pod", "pod"],
+      ["Container", "container"],
+      ["Service", "service"],
+      ["Namespace", "namespace"],
+    ] as const) {
+      await primaryGrouping.click();
+      await page.getByRole("option", { name: label, exact: true }).click();
+      await expect(page.getByRole("cell", { name: `${agg}-day-totalCost` })).toBeVisible();
+    }
+    await primaryGrouping.click();
+    await primaryGrouping.fill("  env  ");
+    await primaryGrouping.press("Enter");
+    await expect(page.getByRole("cell", { name: "label:env-day-totalCost" })).toBeVisible();
+    await primaryGrouping.click();
+    await primaryGrouping.fill("annotation:team");
+    await primaryGrouping.press("Enter");
+    await expect(page.getByRole("cell", { name: "annotation:team-day-totalCost" })).toBeVisible();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Report saved.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("cell", { name: "annotation:team-day-totalCost" })).toBeVisible();
+    await page.locator("#report-grouping-0").click();
+    await page.getByRole("option", { name: "Namespace", exact: true }).click();
+    await expect(page.getByRole("cell", { name: "namespace-day-totalCost" })).toBeVisible();
+
     // AL-04 & AL-08: Add second grouping -> ordered aggregate=namespace,cluster + multi-series
     // chart rendering and total conservation across table, stackedBar, and pie modes
     await api.install({

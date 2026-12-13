@@ -87,6 +87,33 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       .toBe(true);
     await page.keyboard.press("Escape");
 
+    // Standalone Cloud Costs Table widget (second widget on /dashboard/3) controls & owning rows
+    const standaloneCard = page
+      .locator(".v2-widget-card")
+      .filter({ hasText: "Cloud Costs Table" })
+      .first();
+    await standaloneCard.getByRole("button", { name: "Toggle filter options" }).click();
+    for (const [agg, win, metric] of [
+      ["provider", "24h", "ListCost"],
+      ["accountID", "today", "InvoicedCost"],
+      ["service", "14d", "AmortizedNetCost"],
+    ] as const) {
+      api.clear();
+      await standaloneCard.getByLabel("Date range").selectOption(win);
+      await standaloneCard.getByLabel("Breakdown").selectOption(agg);
+      await standaloneCard.getByLabel("Cost metric").selectOption(metric);
+      await expect(standaloneCard.getByText(`cloud-${agg}-${win}`).first()).toBeVisible();
+      expect(
+        api.requests.some(
+          (r) =>
+            r.path === "/cloudCost/view/table" &&
+            r.params.aggregate === agg &&
+            r.params.window === win &&
+            r.params.costMetric === metric,
+        ),
+      ).toBe(true);
+    }
+
     // Independent /cloudCost/view/totals HTTP 500 (siblings 200) -> recovery -> independent /cloudCost/status HTTP 500
     let failTotals = true;
     let failStatus = false;
@@ -187,8 +214,50 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       ["GCP", "50"],
     ]);
 
+    // CL-12..15: Exercise all 6 Cloud report Breakdowns and all 4 Cost Metrics with discriminating owning rows
+    await api.install({
+      overrides: {
+        "/cloudCost/view/table": async (req, route) => {
+          const agg = req.params.aggregate || "provider";
+          const metric = req.params.costMetric || "AmortizedNetCost";
+          const rowName = `report-${agg}-${metric}`;
+          await route.fulfill({
+            status: 200,
+            json: {
+              code: 200,
+              data: [{ name: rowName, cost: 135, kubernetesPercent: 0.5 }],
+            },
+          });
+        },
+        "/cloudCost/view/totals": async (_req, route) => {
+          await route.fulfill({
+            status: 200,
+            json: { code: 200, data: { combined: { cost: 135, kubernetesPercent: 0.5 } } },
+          });
+        },
+      },
+    });
+    for (const agg of ["accountID", "invoiceEntityID", "service", "category", "provider"]) {
+      await page.locator("#report-cloud-grouping").selectOption(agg);
+      await expect(page.getByRole("cell", { name: `report-${agg}-AmortizedNetCost` })).toBeVisible();
+    }
+    // Item grouping queries /cloudCost directly (not /cloudCost/view/table) and renders item rows
+    api.clear();
+    await page.locator("#report-cloud-grouping").selectOption("item");
+    await expect
+      .poll(() => api.requests.some((r) => r.path === "/cloudCost"))
+      .toBe(true);
+    await expect(page.getByRole("cell", { name: /aws\/ec2\/i-web-1|web-prod-1/i }).first()).toBeVisible();
+    await page.locator("#report-cloud-grouping").selectOption("provider");
+    await expect(page.getByRole("cell", { name: "report-provider-AmortizedNetCost" })).toBeVisible();
+    for (const metric of ["ListCost", "InvoicedCost", "AmortizedCost", "AmortizedNetCost"]) {
+      await page.locator("#report-cloud-metric").selectOption(metric);
+      await expect(page.getByRole("cell", { name: `report-provider-${metric}` })).toBeVisible();
+    }
+
     // CL-16: Cloud Cost report empty, malformed payload, independent table/graph/totals/status 500
-    // failures, no-download export suppression, and recovery + restored export
+    // failures, query-correlated running-to-terminal settlement, no-download export suppression,
+    // and recovery + restored export
     let mode:
       | "empty"
       | "malformed"
@@ -296,116 +365,114 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
         return win === expectedWindow;
       });
 
-    // Empty state: today -> await table + graph for exact window, assert no download on Export
-    const emptyTable = waitCloudEndpoint(
-      "/cloudCost/view/table",
-      "2026-03-09T00:00:00Z,2026-03-09T23:59:59Z",
-      200,
-    );
-    const emptyGraph = waitCloudEndpoint(
-      "/cloudCost/view/graph",
-      "2026-03-09T00:00:00Z,2026-03-09T23:59:59Z",
-      200,
-    );
+    const assertSuppressedExport = async () => {
+      await expect(page.getByRole("button", { name: "Run Report" })).toBeEnabled();
+      await expect(page.getByText("$150.00")).toHaveCount(0);
+      await expect(page.getByText("Run report before exporting.")).toBeHidden({ timeout: 4000 });
+      const downloadPromise = page
+        .waitForEvent("download", { timeout: 350 })
+        .then(() => true)
+        .catch(() => false);
+      await page.getByRole("button", { name: "Export" }).click();
+      await expect(page.getByText("Run report before exporting.")).toBeVisible();
+      expect(await downloadPromise).toBe(false);
+      expect(unexpectedDownloads).toBe(0);
+    };
+
+    const yesterdayWindow = "2026-03-08T00:00:00Z,2026-03-08T23:59:59Z";
+
+    // Empty state: today -> await all 3 joined view endpoints for exact window
+    const todayWin = "2026-03-09T00:00:00Z,2026-03-09T23:59:59Z";
+    const emptyTable = waitCloudEndpoint("/cloudCost/view/table", todayWin, 200);
+    const emptyGraph = waitCloudEndpoint("/cloudCost/view/graph", todayWin, 200);
+    const emptyTotals = waitCloudEndpoint("/cloudCost/view/totals", todayWin, 200);
     await page.locator("#report-window-preset").selectOption("today");
     expect((await (await emptyTable).json()).data).toEqual([]);
     expect((await (await emptyGraph).json()).data).toEqual([]);
+    await emptyTotals;
     await expect(page.getByText(/No data|Total:\s*\$0\.00/i).first()).toBeVisible();
-    await page.getByRole("button", { name: "Export" }).click();
-    await expect(page.getByText("Run report before exporting.")).toBeVisible();
-    expect(unexpectedDownloads).toBe(0);
+    await assertSuppressedExport();
 
-    // Malformed payload: last7 -> await table + graph for exact window, assert no download on Export
+    // Malformed payload: last7 -> await all 3 joined view endpoints for exact window
     mode = "malformed";
-    const malTable = waitCloudEndpoint(
-      "/cloudCost/view/table",
-      "2026-03-03T00:00:00Z,2026-03-09T23:59:59Z",
-      200,
-    );
-    const malGraph = waitCloudEndpoint(
-      "/cloudCost/view/graph",
-      "2026-03-03T00:00:00Z,2026-03-09T23:59:59Z",
-      200,
-    );
+    const last7Win = "2026-03-03T00:00:00Z,2026-03-09T23:59:59Z";
+    const malTable = waitCloudEndpoint("/cloudCost/view/table", last7Win, 200);
+    const malGraph = waitCloudEndpoint("/cloudCost/view/graph", last7Win, 200);
+    const malTotals = waitCloudEndpoint("/cloudCost/view/totals", last7Win, 200);
     await page.locator("#report-window-preset").selectOption("last7");
     expect((await (await malTable).json()).data).toBeNull();
     expect((await (await malGraph).json()).data).toBeNull();
+    expect((await (await malTotals).json()).data).toBeNull();
     await expect(page.getByText(/No data|Total:\s*\$0\.00|error/i).first()).toBeVisible();
-    await page.getByRole("button", { name: "Export" }).click();
-    await expect(page.getByText("Run report before exporting.")).toBeVisible();
-    expect(unexpectedDownloads).toBe(0);
+    await assertSuppressedExport();
 
-    // Independent table-only HTTP 500 (graph/totals/status 200): last14
+    // Independent table-only HTTP 500 (graph/totals 200): last14
     mode = "tableError";
-    const tableErrResp = waitCloudEndpoint(
-      "/cloudCost/view/table",
-      "2026-02-24T00:00:00Z,2026-03-09T23:59:59Z",
-      500,
-    );
-    const tableErrGraphResp = waitCloudEndpoint(
-      "/cloudCost/view/graph",
-      "2026-02-24T00:00:00Z,2026-03-09T23:59:59Z",
-      200,
-    );
+    const last14Win = "2026-02-24T00:00:00Z,2026-03-09T23:59:59Z";
+    const tableErrResp = waitCloudEndpoint("/cloudCost/view/table", last14Win, 500);
+    const tableErrGraphResp = waitCloudEndpoint("/cloudCost/view/graph", last14Win, 200);
+    const tableErrTotalsResp = waitCloudEndpoint("/cloudCost/view/totals", last14Win, 200);
     await page.locator("#report-window-preset").selectOption("last14");
-    await Promise.all([tableErrResp, tableErrGraphResp]);
+    await Promise.all([tableErrResp, tableErrGraphResp, tableErrTotalsResp]);
     await expect(page.getByText(/500|failed|error/i).first()).toBeVisible();
-    await page.getByRole("button", { name: "Export" }).click();
-    await expect(page.getByText("Run report before exporting.")).toBeVisible();
-    expect(unexpectedDownloads).toBe(0);
+    await assertSuppressedExport();
 
-    // Independent graph-only HTTP 500 (table/totals/status 200): last30
+    // Independent graph-only HTTP 500 (table/totals 200): last30
     mode = "graphError";
-    const graphErrResp = waitCloudEndpoint(
-      "/cloudCost/view/graph",
-      "2026-02-08T00:00:00Z,2026-03-09T23:59:59Z",
-      500,
-    );
-    const graphErrTableResp = waitCloudEndpoint(
-      "/cloudCost/view/table",
-      "2026-02-08T00:00:00Z,2026-03-09T23:59:59Z",
-      200,
-    );
+    const last30Win = "2026-02-08T00:00:00Z,2026-03-09T23:59:59Z";
+    const graphErrResp = waitCloudEndpoint("/cloudCost/view/graph", last30Win, 500);
+    const graphErrTableResp = waitCloudEndpoint("/cloudCost/view/table", last30Win, 200);
+    const graphErrTotalsResp = waitCloudEndpoint("/cloudCost/view/totals", last30Win, 200);
     await page.locator("#report-window-preset").selectOption("last30");
-    await Promise.all([graphErrResp, graphErrTableResp]);
+    await Promise.all([graphErrResp, graphErrTableResp, graphErrTotalsResp]);
     await expect(page.getByText(/500|failed|error/i).first()).toBeVisible();
-    await page.getByRole("button", { name: "Export" }).click();
-    await expect(page.getByText("Run report before exporting.")).toBeVisible();
-    expect(unexpectedDownloads).toBe(0);
+    await assertSuppressedExport();
 
-    // Independent totals-only HTTP 500 (table/graph/status 200): reload resets CloudCostService cache
+    // Independent totals-only HTTP 500 (table/graph/status 200): reload resets cache -> yesterday window
     mode = "totalsError";
-    const totalsErrReportResp = waitCloudEndpoint("/cloudCost/view/totals", null, 500);
-    const totalsErrTableResp = waitCloudEndpoint("/cloudCost/view/table", null, 200);
+    const totalsErrReportResp = waitCloudEndpoint("/cloudCost/view/totals", yesterdayWindow, 500);
+    const totalsErrTableResp = waitCloudEndpoint("/cloudCost/view/table", yesterdayWindow, 200);
+    const totalsErrGraphResp = waitCloudEndpoint("/cloudCost/view/graph", yesterdayWindow, 200);
+    const totalsErrStatusResp = waitCloudEndpoint("/cloudCost/status", null, 200);
     await page.reload();
-    await Promise.all([totalsErrReportResp, totalsErrTableResp]);
+    await Promise.all([
+      totalsErrReportResp,
+      totalsErrTableResp,
+      totalsErrGraphResp,
+      totalsErrStatusResp,
+    ]);
     await expect(page.getByText(/500|failed|error/i).first()).toBeVisible();
-    await page.getByRole("button", { name: "Export" }).click();
-    await expect(page.getByText("Run report before exporting.")).toBeVisible();
-    expect(unexpectedDownloads).toBe(0);
+    await assertSuppressedExport();
 
-    // Independent status-only HTTP 500 (table/graph/totals 200): reload resets in-memory status cache
+    // Independent status-only HTTP 500 (table/graph/totals 200): reload resets in-memory status cache -> yesterday window
     mode = "statusError";
     const statusErrReportResp = waitCloudEndpoint("/cloudCost/status", null, 500);
-    const statusErrTableResp = waitCloudEndpoint("/cloudCost/view/table", null, 200);
+    const statusErrTableResp = waitCloudEndpoint("/cloudCost/view/table", yesterdayWindow, 200);
+    const statusErrGraphResp = waitCloudEndpoint("/cloudCost/view/graph", yesterdayWindow, 200);
+    const statusErrTotalsResp = waitCloudEndpoint("/cloudCost/view/totals", yesterdayWindow, 200);
     await page.reload();
-    await Promise.all([statusErrReportResp, statusErrTableResp]);
+    await Promise.all([
+      statusErrReportResp,
+      statusErrTableResp,
+      statusErrGraphResp,
+      statusErrTotalsResp,
+    ]);
     await expect(page.getByText(/500|failed|error/i).first()).toBeVisible();
-    await page.getByRole("button", { name: "Export" }).click();
-    await expect(page.getByText("Run report before exporting.")).toBeVisible();
-    expect(unexpectedDownloads).toBe(0);
+    await assertSuppressedExport();
 
-    // Recovery: reload with all endpoints 200, verify restored CSV export
+    // Recovery: reload with all 4 endpoints 200 for exact yesterday window, verify restored CSV export
     page.off("download", downloadListener);
     mode = "ok";
-    const okTable = waitCloudEndpoint("/cloudCost/view/table", null, 200);
-    const okGraph = waitCloudEndpoint("/cloudCost/view/graph", null, 200);
-    const okTotals = waitCloudEndpoint("/cloudCost/view/totals", null, 200);
+    const okTable = waitCloudEndpoint("/cloudCost/view/table", yesterdayWindow, 200);
+    const okGraph = waitCloudEndpoint("/cloudCost/view/graph", yesterdayWindow, 200);
+    const okTotals = waitCloudEndpoint("/cloudCost/view/totals", yesterdayWindow, 200);
+    const okStatus = waitCloudEndpoint("/cloudCost/status", null, 200);
     await page.reload();
     expect((await (await okTable).json()).data).toEqual([
       { name: "AWS", cost: 150, kubernetesPercent: 0.5 },
     ]);
-    await Promise.all([okGraph, okTotals]);
+    await Promise.all([okGraph, okTotals, okStatus]);
+    await expect(page.getByRole("button", { name: "Run Report" })).toBeEnabled();
     await expect(page.getByText("$150.00").first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Export" })).toBeEnabled();
     const [recoveredDownload] = await Promise.all([

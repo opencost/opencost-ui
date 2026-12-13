@@ -107,8 +107,7 @@ describe("CostAllocationChart", () => {
       </ThemeProvider>,
     );
 
-    await waitFor(() => {
-      expect(screen.queryByTestId("StackedBarChart")).not.toBeInTheDocument();
-    });
+    const chart = await screen.findByTestId("StackedBarChart");
+    expect(chart).toHaveAttribute("data-points", "0");
   });
 });

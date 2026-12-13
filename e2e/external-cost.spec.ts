@@ -40,16 +40,18 @@ test.describe("External Cost reports and compatibility (CC-01..08)", () => {
             status: 200,
             json: {
               code: 200,
-              data: [
-                {
-                  window: { start: "2026-12-10T00:00:00Z", end: "2026-12-11T00:00:00Z" },
-                  totalCost: firstCost + secondCost,
-                  customCosts: [
-                    { [keyField]: `${agg}-alpha`, cost_type: req.params.costType, cost: firstCost },
-                    { [keyField]: `${agg}-beta`, cost_type: req.params.costType, cost: secondCost },
-                  ],
-                },
-              ],
+              data: {
+                timeseries: [
+                  {
+                    window: { start: "2026-12-10T00:00:00Z", end: "2026-12-11T00:00:00Z" },
+                    totalCost: firstCost + secondCost,
+                    customCosts: [
+                      { [keyField]: `${agg}-alpha`, cost_type: req.params.costType, cost: firstCost },
+                      { [keyField]: `${agg}-beta`, cost_type: req.params.costType, cost: secondCost },
+                    ],
+                  },
+                ],
+              },
             },
           });
         },

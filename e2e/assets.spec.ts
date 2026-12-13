@@ -309,6 +309,7 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
     page,
     api,
   }) => {
+    await page.clock.install();
     await page.goto("/reports");
     await page.getByRole("button", { name: /Create Report/i }).click();
     const modal = page.locator(".cds--modal.is-visible");
@@ -398,6 +399,7 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
       ["cluster", "Cluster"],
       ["assetType", "Asset Type"],
     ] as const) {
+      await page.clock.fastForward(35_000);
       await groupSelect.selectOption(val);
       await expect(page.getByText(`Infrastructure Assets by ${headingPart}`)).toBeVisible();
       await expect(page.getByText(`report-asset-${val}`).first()).toBeVisible();

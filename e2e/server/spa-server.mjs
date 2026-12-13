@@ -25,7 +25,12 @@ const MIME_TYPES = {
 };
 
 function safeResolve(urlPathname) {
-  const decoded = decodeURIComponent(urlPathname.split("?")[0]);
+  let decoded;
+  try {
+    decoded = decodeURIComponent(urlPathname.split("?")[0]);
+  } catch {
+    return null;
+  }
   const clean = path.posix.normalize(decoded).replace(/^\/+/, "");
   const resolved = path.resolve(DIST_DIR, clean);
   if (!resolved.startsWith(DIST_DIR)) {

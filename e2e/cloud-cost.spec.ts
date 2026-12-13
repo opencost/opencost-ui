@@ -478,6 +478,7 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
     const reportYesterdayWindow = "2026-03-08T00:00:00Z,2026-03-08T23:59:59Z";
     const expectedReportFilter = 'accountID:"AWS"';
     for (const agg of ["accountID", "invoiceEntityID", "service", "category", "provider"]) {
+      await page.clock.fastForward(35_000);
       api.clear();
       await page.locator("#report-cloud-grouping").selectOption(agg);
       await expect(page.getByRole("cell", { name: `report-${agg}-AmortizedNetCost-day` })).toBeVisible();

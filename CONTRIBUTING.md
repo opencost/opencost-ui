@@ -73,6 +73,9 @@ npm test            # unit tests (vitest)
 npm run typecheck   # React Router type generation and tsc
 ```
 
+`npm run typecheck` currently fails on `main`; this is tracked in
+[opencost-ui#330](https://github.com/opencost/opencost-ui/issues/330).
+
 Add or update tests in `app/**/*.test.ts(x)` for new behaviour and bug fixes.
 For changes to the Dockerfiles, nginx configuration or entrypoint, build the image
 and check that the UI loads and can reach the API through `/model`.

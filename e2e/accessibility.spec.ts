@@ -114,6 +114,10 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto(route.path);
       await expect(page.locator("h1").first()).toBeVisible();
+      if (route.path === "/") {
+        await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByText("Loading…")).toHaveCount(0);
+      }
 
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa"])
@@ -134,6 +138,10 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
         await page.goto(route.path);
         await expect(page.locator("h1").first()).toBeVisible();
         await expect(page.getByRole("button", { name: /Expand sidebar/i })).toBeVisible();
+        if (route.path === "/") {
+          await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 15_000 });
+          await expect(page.getByText("Loading…")).toHaveCount(0);
+        }
 
         const metrics = await page.evaluate(() => ({
           scrollWidth: document.documentElement.scrollWidth,

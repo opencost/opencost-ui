@@ -8,8 +8,8 @@ import { test, expect, type Request, type Response } from "@playwright/test";
 // reconciles Allocations Totals against visible rows, and verifies actual versioned
 // storage keys remain untouched.
 function parseCurrency(text: string): number {
-  const m = text.match(/\$[\d,]+(?:\.\d+)?/);
-  return m ? Number(m[0].replace(/[$,]/g, "")) : Number.NaN;
+  const m = text.match(/-?\s*\$[\d,]+(?:\.\d+)?/);
+  return m ? Number(m[0].replace(/[$,\s]/g, "")) : Number.NaN;
 }
 
 interface TaggedApiResponse {
@@ -294,10 +294,12 @@ test.describe("Read-only public demo smoke", () => {
       if (allOk && tableOutcome!.rows.length > 0) {
         const topRow = [...tableOutcome!.rows].sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0))[0];
         const expectedName = String(topRow.labelName || topRow.name || "");
-        const expectedCost = (topRow.cost ?? 0).toLocaleString("en-US", {
+        const expectedCost = new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: "USD",
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
-        });
+        }).format(topRow.cost ?? 0);
         await expect(owningDataRows.first()).toBeVisible();
         if (expectedName) {
           await expect(owningDataRows.first().getByRole("cell").first()).toHaveText(
@@ -307,7 +309,7 @@ test.describe("Read-only public demo smoke", () => {
         await expect(
           owningDataRows
             .first()
-            .getByRole("cell", { name: new RegExp(`^\\s*\\$${escapeRegExp(expectedCost)}\\s*$`) }),
+            .getByRole("cell", { name: new RegExp(`^\\s*${escapeRegExp(expectedCost)}\\s*$`) }),
         ).toBeVisible();
       } else {
         await expect(

@@ -16,6 +16,15 @@ import { toCurrency } from "../../../lib/legacy-util";
 import CloudCostChart from "./cloudCostChart";
 import { CloudCostRow } from "./cloudCostRow";
 
+/**
+ * @param {object} props
+ * @param {Record<string, unknown>[]} [props.cumulativeData]
+ * @param {Record<string, unknown> | null} [props.totalData]
+ * @param {Record<string, unknown>[]} [props.graphData]
+ * @param {string} [props.currency]
+ * @param {Function} props.drilldown
+ * @param {boolean} [props.sampleData]
+ */
 const CloudCost = ({
   cumulativeData = [],
   totalData: totalsRow = {},
@@ -137,7 +146,6 @@ const CloudCost = ({
           currency={currency}
           graphData={graphData}
           height={300}
-          n={10}
         />
       </div>
       <div id="cloud-cost-table">

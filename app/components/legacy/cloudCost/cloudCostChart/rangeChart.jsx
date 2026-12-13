@@ -128,7 +128,7 @@ const RangeChart = ({ data, currency, height }) => {
     const assignmentOrder = [];
     let p = 0;
 
-    orderedDataPoints.forEach(({ graph, start, end }) => {
+    orderedDataPoints.forEach(({ graph }) => {
       graph.forEach(({ name }) => {
         const key = name;
         if (keyToFill[key] === undefined) {
@@ -154,7 +154,7 @@ const RangeChart = ({ data, currency, height }) => {
     return { bars, labels, keyToFill };
   };
 
-  const { bars: barData, labels: barLabels, keyToFill } = getDataForGraph(data);
+  const { bars: barData, keyToFill } = getDataForGraph(data);
 
   const CustomTooltip = (params) => {
     const { active, payload } = params;

@@ -16,13 +16,6 @@ const FilterBreadcrumb = ({ filters, onNavigate }) => {
     "pod",
     "container",
   ];
-  const hierarchyLabels = {
-    namespace: "Namespace",
-    controllerKind: "Controller Kind",
-    controllerName: "Controller",
-    pod: "Pod",
-    container: "Container",
-  };
 
   const breadcrumbItems = [
     {

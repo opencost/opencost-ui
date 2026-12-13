@@ -4,13 +4,7 @@ import Typography from "@mui/material/Typography";
 
 import RangeChart from "./rangeChart";
 
-const ExternalCostsChart = ({
-  graphData,
-  currency,
-  n,
-  height,
-  aggregateBy,
-}) => {
+const ExternalCostsChart = ({ graphData, currency, height, aggregateBy }) => {
   if (graphData.length === 0) {
     return (
       <Typography variant="body2" style={{ padding: "4em" }}>

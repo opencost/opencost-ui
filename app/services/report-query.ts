@@ -237,7 +237,7 @@ function buildTimeSeries(
       typeof get(items[0], "start", "") === "string"
         ? ((get(items[0], "start", "") as string) || "").trim()
         : "";
-    let rawLabel = trimmedStart || trimmedLegacy;
+    const rawLabel = trimmedStart || trimmedLegacy;
     if (rawLabel.length === 0 || isGarbageEpoch(new Date(rawLabel))) {
       label = deriveEmptyAllocationBracketLabel(windowIso, accumulate, index);
     } else {

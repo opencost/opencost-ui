@@ -261,7 +261,9 @@ function saveDashboardsToStorage(dashboards: Dashboard[]) {
     if (typeof window !== "undefined") {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(dashboards));
     }
-  } catch {}
+  } catch {
+    // Storage unavailable or full - keep the in-memory dashboards
+  }
 }
 
 export function DashboardProvider({ children }: { children: React.ReactNode }) {

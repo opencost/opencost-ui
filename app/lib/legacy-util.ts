@@ -84,7 +84,7 @@ export function rangeToCumulative(
   return result;
 }
 
-export function cumulativeToTotals(allocationSet: Record<string, any>) {
+export function cumulativeToTotals(allocationSet: Record<string, any> | null) {
   const totals: Record<string, any> = {
     name: "Totals",
     cpuCost: 0,

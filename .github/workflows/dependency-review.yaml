@@ -18,6 +18,22 @@ jobs:
           persist-credentials: false
 
       - name: Dependency Review
+        id: review
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           config-file: ./.github/dependency-review-config.yml
+
+      # The action only logs added dependencies whose licence it cannot
+      # detect. Fail on them as well, so that the licence of each new
+      # dependency is known before it is merged.
+      - name: Check for dependencies with no detected licence
+        if: ${{ !cancelled() && steps.review.outputs.invalid-license-changes != '' }}
+        env:
+          INVALID_LICENSE_CHANGES: ${{ steps.review.outputs.invalid-license-changes }}
+        run: |
+          count=$(jq '.unlicensed | length' <<<"$INVALID_LICENSE_CHANGES")
+          if [ "$count" -gt 0 ]; then
+            echo "::error::No licence was detected for ${count} added dependencies. Fix the package metadata, or review the licence and list the package under allow-dependencies-licenses in .github/dependency-review-config.yml."
+            jq -r '.unlicensed[] | "  - \(.manifest): \(.name)@\(.version)"' <<<"$INVALID_LICENSE_CHANGES"
+            exit 1
+          fi

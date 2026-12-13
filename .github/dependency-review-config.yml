@@ -3,12 +3,14 @@
 # that adds or updates a dependency with a known vulnerability, or with a
 # licence that is not allowed below.
 
-# Fail on vulnerabilities of any severity, in runtime and development
-# (build and test) dependencies.
+# Fail on vulnerabilities of any severity, in runtime, development (build
+# and test) and unclassified dependencies. The action skips dependencies
+# outside these scopes for both the vulnerability and the licence check.
 fail-on-severity: low
 fail-on-scopes:
   - runtime
   - development
+  - unknown
 
 # Licences allowed without review: Apache-2.0, and the licences on the CNCF
 # Allowlist License Policy:

@@ -100,6 +100,17 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       await expect(page.getByRole("cell", { name: `ns-7d-day-${agg}` })).toBeVisible();
     }
 
+    // AW-04: Custom label key trim/prefix ("  team  " -> "label:team") and explicit prefix ("annotation:owner")
+    await aggCombo.click();
+    await aggCombo.fill("  team  ");
+    await aggCombo.press("Enter");
+    await expect(page.getByRole("cell", { name: "ns-7d-day-label:team" })).toBeVisible();
+
+    await aggCombo.click();
+    await aggCombo.fill("annotation:owner");
+    await aggCombo.press("Enter");
+    await expect(page.getByRole("cell", { name: "ns-7d-day-annotation:owner" })).toBeVisible();
+
     expect(api.unhandled).toEqual([]);
   });
 
@@ -414,14 +425,51 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     });
     await page.setViewportSize({ width: 480, height: 800 });
     await page.goto("/dashboard/3");
-    await expect(page.locator(".cds--cc--chart-wrapper").first()).toBeVisible();
-    await expect(page.getByText(longLabel).first()).toBeVisible();
-    await expect(page.getByText("$150.00").first()).toBeVisible();
+    const cloudChart = page.locator(".cds--cc--chart-wrapper").first();
+    await expect(cloudChart).toBeVisible();
+    const cloudBar = cloudChart.locator("svg path.bar").first();
+    await cloudBar.scrollIntoViewIfNeeded();
+    const cloudBarBox = await cloudBar.boundingBox();
+    expect(cloudBarBox && cloudBarBox.width > 0 && cloudBarBox.height > 0).toBe(true);
+    await page.mouse.move(
+      cloudBarBox!.x + cloudBarBox!.width / 2,
+      cloudBarBox!.y + cloudBarBox!.height / 2,
+    );
+    const cloudTooltip = page.locator('.cds--cc--tooltip[aria-hidden="false"]').first();
+    await expect(cloudTooltip).toBeVisible();
+    await expect(cloudTooltip).toContainText(longLabel);
+    await expect(cloudTooltip).toContainText("$150.00");
+    const cloudClip = await cloudTooltip.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(cloudClip.scrollWidth).toBeLessThanOrEqual(cloudClip.clientWidth + 2);
 
     await page.goto("/dashboard/4");
-    await expect(page.locator(".cds--cc--chart-wrapper").first()).toBeVisible();
+    // AssetsVisualization renders Cost by Asset Type (PieChart) at index 0 and the per-asset
+    // SwitchableChart bar chart (carrying the 60-char longLabel) at index 1.
+    const assetsBarChart = page.locator(".cds--cc--chart-wrapper").nth(1);
+    await expect(assetsBarChart).toBeVisible();
+    const assetsBar = assetsBarChart.locator("svg path.bar").first();
+    await assetsBar.scrollIntoViewIfNeeded();
+    const assetsBarBox = await assetsBar.boundingBox();
+    expect(assetsBarBox && assetsBarBox.width > 0 && assetsBarBox.height > 0).toBe(true);
+    await page.mouse.move(
+      assetsBarBox!.x + assetsBarBox!.width / 2,
+      assetsBarBox!.y + assetsBarBox!.height / 2,
+    );
+    const assetsTooltip = page.locator('.cds--cc--tooltip[aria-hidden="false"]').first();
+    await expect(assetsTooltip).toBeVisible();
+    // AssetsVisualization truncates bar chart keys to 14 chars + "..." and formats raw numeric y-value
+    await expect(assetsTooltip).toContainText("very-long-prod...");
+    await expect(assetsTooltip).toContainText(/y-value\s*20(?![\d.])/);
+    const assetsClip = await assetsTooltip.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(assetsClip.scrollWidth).toBeLessThanOrEqual(assetsClip.clientWidth + 2);
+    // Full untruncated 60-char identifier remains accessible in the Assets widget table/card
     await expect(page.getByText(longLabel).first()).toBeVisible();
-    await expect(page.getByText("$20.00").first()).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 800 });
   });
 

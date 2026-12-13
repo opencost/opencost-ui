@@ -276,6 +276,7 @@ test.describe("Read-only public demo smoke", () => {
     let trend200Populated = false;
     let trend501 = false;
     let allocTotal501 = false;
+    let usageTotal501 = false;
     let allocTotalPositiveCost = false;
     let allocTotalEligibleRate = false;
     for (const r of infResps) {
@@ -304,7 +305,8 @@ test.describe("Read-only public demo smoke", () => {
       } else if (r.url.includes("/inferenceCost/total")) {
         const costBasis = new URL(r.url).searchParams.get("costBasis") ?? "allocation";
         if (r.status === 501) {
-          if (costBasis === "allocation") allocTotal501 = true;
+          if (costBasis === "usage") usageTotal501 = true;
+          else allocTotal501 = true;
           continue;
         }
         const data = r.body?.data as {
@@ -337,34 +339,51 @@ test.describe("Read-only public demo smoke", () => {
         }
       }
     }
-    // Validate each Inference consumer independently against its own endpoint and eligibility rules
+    // Use stable heading-scoped widget cards across all terminal states (populated, empty, or 501 disabled)
+    const rateCard = page
+      .locator(".section-card, .v2-widget-card, .dashboard-grid > div")
+      .filter({ has: page.getByText("AI Inference Cost per 1M Tokens", { exact: true }) })
+      .last();
+    const idleCard = page
+      .locator(".section-card, .v2-widget-card, .dashboard-grid > div")
+      .filter({ has: page.getByText("AI Inference Idle Cost", { exact: true }) })
+      .last();
+    const trendCard = page
+      .locator(".section-card, .v2-widget-card, .dashboard-grid > div")
+      .filter({ has: page.getByText("AI Inference Costs", { exact: true }) })
+      .last();
+
     if (trend501) {
-      await expect(
-        page.getByText("Inference cost tracking is not enabled on this OpenCost instance.").first(),
-      ).toBeVisible();
+      await expect(trendCard).toContainText(
+        "Inference cost tracking is not enabled on this OpenCost instance.",
+      );
     } else if (trend200Populated) {
-      await expect(page.locator(".cds--cc--chart-wrapper").first()).toBeVisible();
+      await expect(trendCard.locator(".cds--cc--chart-wrapper").first()).toBeVisible();
     } else {
-      await expect(page.getByText(/No inference|No data/i).first()).toBeVisible();
+      await expect(trendCard).toContainText(/No inference|No data/i);
     }
-    const rateWidget = page.getByTestId("inference-cost-per-million");
-    const idleWidget = page.getByTestId("inference-idle-ranking");
+
     if (allocTotal501) {
-      await expect(
-        page.getByText("Inference cost tracking is not enabled on this OpenCost instance.").first(),
-      ).toBeVisible();
+      await expect(rateCard).toContainText(
+        "Inference cost tracking is not enabled on this OpenCost instance.",
+      );
+    } else if (allocTotalEligibleRate) {
+      await expect(rateCard.getByTestId("inference-cost-per-million")).toBeVisible();
+      await expect(rateCard.getByTestId("inference-cost-per-million")).toContainText(/\$\d/);
     } else {
-      if (allocTotalEligibleRate) {
-        await expect(rateWidget).toBeVisible();
-        await expect(rateWidget).toContainText(/\$\d/);
-      } else if (allocTotalPositiveCost) {
-        await expect(rateWidget).toContainText(/No tokens|No inference|No data/i);
-      }
-      if (allocTotalPositiveCost) {
-        await expect(idleWidget).toBeVisible();
-      } else {
-        await expect(idleWidget).toContainText(/No inference|No data/i);
-      }
+      await expect(rateCard).toContainText(
+        /No token-serving inference costs in this window|No tokens|No inference|No data/i,
+      );
+    }
+
+    if (allocTotal501 || usageTotal501) {
+      await expect(idleCard).toContainText(
+        "Inference cost tracking is not enabled on this OpenCost instance.",
+      );
+    } else if (allocTotalPositiveCost) {
+      await expect(idleCard.getByTestId("inference-idle-ranking")).toBeVisible();
+    } else {
+      await expect(idleCard).toContainText(/No inference|No data/i);
     }
 
     // 6. Both seeded reports + transient External Cost sampling (no Save)

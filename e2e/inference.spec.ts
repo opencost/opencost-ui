@@ -43,6 +43,14 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
         },
         "/inferenceCost/total": async (req, route) => {
           const basisScale = req.params.costBasis === "usage" ? 0.5 : 1;
+          const winScale = req.params.window === "24h" ? 2 : 1;
+          const agg = req.params.aggregate || "model_name";
+          const primaryKey =
+            agg === "model_version"
+              ? "v2.1"
+              : agg === "workload_type"
+                ? "batch-infer"
+                : "mistral-7b";
           await route.fulfill({
             status: 200,
             json: {
@@ -50,12 +58,12 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
               data: {
                 window: { start: "2026-12-04T00:00:00Z", end: "2026-12-11T00:00:00Z" },
                 inferenceCosts: {
-                  "mistral-7b": {
-                    totalCost: 240 * basisScale,
+                  [primaryKey]: {
+                    totalCost: 240 * basisScale * winScale,
                     totalTokens: 20_000_000,
-                    costPerMillionTokens: 12 * basisScale,
-                    inputCostPerMillionTokens: 4 * basisScale,
-                    outputCostPerMillionTokens: 18 * basisScale,
+                    costPerMillionTokens: 12 * basisScale * winScale,
+                    inputCostPerMillionTokens: 4 * basisScale * winScale,
+                    outputCostPerMillionTokens: 18 * basisScale * winScale,
                   },
                   "llama-3-70b": {
                     totalCost: req.params.costBasis === "usage" ? 10 : 100,
@@ -192,7 +200,20 @@ test.describe("AI Inference Costs widgets (IN-01..06)", () => {
         api.requests.some((r) => r.path === "/inferenceCost/total" && r.params.window === "24h"),
       )
       .toBe(true);
+    await expect(rateWidget).toContainText("$24.000");
     await rateWin.selectOption("7d");
+    await expect(rateWidget).toContainText("$12.000");
+
+    const rateAgg = page.locator("select[id*='cost-per-million'][id*='aggregate'], select[id*='cpm'][id*='aggregate']").first();
+    await expect(rateAgg).toBeVisible();
+    for (const [agg, expectedKey] of [
+      ["model_version", "v2.1"],
+      ["workload_type", "batch-infer"],
+      ["model_name", "mistral-7b"],
+    ] as const) {
+      await rateAgg.selectOption(agg);
+      await expect(rateWidget).toContainText(expectedKey);
+    }
 
     // Exercise AI Inference Idle Cost widget sort, order, and window controls
     await filterButtons.nth(2).click();

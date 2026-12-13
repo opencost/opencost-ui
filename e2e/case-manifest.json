@@ -8,8 +8,8 @@
   "opencostApiPin": "ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e",
   "totalCases": 128,
   "statusSummary": {
-    "passing": 115,
-    "partial": 8,
+    "passing": 116,
+    "partial": 7,
     "unimplemented-product-gap": 2,
     "expected-failure": 2,
     "blocked-runner": 1
@@ -411,11 +411,8 @@
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "charts-e2e",
-      "status": "partial",
-      "unresolvedSubcases": [
-        "Long-label wrapping on Cloud/Assets sibling Carbon charts"
-      ],
-      "note": "Carbon Allocation 480px long-label unclipped tooltip ($20.00), Recharts 768px narrow long-label legend and unclipped tooltip (exact longLabel : 20), and scheduled light/dark captures pass; Cloud/Assets sibling Carbon long-label wrapping tracked as partial."
+      "status": "passing",
+      "note": "Carbon Allocation 480px long-label unclipped tooltip ($20.00), Recharts 768px narrow long-label legend and unclipped exact tooltip (longLabel : 20), Cloud Costs and Assets 480px narrow long-label checks, and scheduled light/dark captures pass."
     },
     {
       "id": "RP-01",

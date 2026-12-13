@@ -275,9 +275,9 @@ test.describe("Read-only public demo smoke", () => {
     const infResps = forView("inference", "/model/inferenceCost/");
     let trend200Populated = false;
     let trend501 = false;
-    let total200PositiveCost = false;
-    let total200PositiveTokens = false;
-    let total501 = false;
+    let allocTotal501 = false;
+    let allocTotalPositiveCost = false;
+    let allocTotalEligibleRate = false;
     for (const r of infResps) {
       expect([200, 501], `Unexpected Inference status on ${r.url}`).toContain(r.status);
       if (r.url.includes("/inferenceCost/timeseries")) {
@@ -302,12 +302,16 @@ test.describe("Read-only public demo smoke", () => {
           }
         }
       } else if (r.url.includes("/inferenceCost/total")) {
+        const costBasis = new URL(r.url).searchParams.get("costBasis") ?? "allocation";
         if (r.status === 501) {
-          total501 = true;
+          if (costBasis === "allocation") allocTotal501 = true;
           continue;
         }
         const data = r.body?.data as {
-          inferenceCosts?: Record<string, { totalCost?: unknown; totalTokens?: unknown }>;
+          inferenceCosts?: Record<
+            string,
+            { totalCost?: unknown; totalTokens?: unknown; costPerMillionTokens?: unknown }
+          >;
         } | undefined;
         expect(
           data !== null &&
@@ -317,16 +321,23 @@ test.describe("Read-only public demo smoke", () => {
         ).toBe(true);
         for (const entry of Object.values(data?.inferenceCosts ?? {})) {
           expect(typeof entry?.totalCost).toBe("number");
-          if (typeof entry?.totalCost === "number" && entry.totalCost > 0) {
-            total200PositiveCost = true;
-          }
-          if (typeof entry?.totalTokens === "number" && entry.totalTokens > 0) {
-            total200PositiveTokens = true;
+          if (costBasis === "allocation") {
+            if (typeof entry?.totalCost === "number" && entry.totalCost > 0) {
+              allocTotalPositiveCost = true;
+            }
+            if (
+              typeof entry?.totalTokens === "number" &&
+              entry.totalTokens > 0 &&
+              typeof entry?.costPerMillionTokens === "number" &&
+              entry.costPerMillionTokens > 0
+            ) {
+              allocTotalEligibleRate = true;
+            }
           }
         }
       }
     }
-    // Validate each Inference consumer independently against its own endpoint and filtering rules
+    // Validate each Inference consumer independently against its own endpoint and eligibility rules
     if (trend501) {
       await expect(
         page.getByText("Inference cost tracking is not enabled on this OpenCost instance.").first(),
@@ -338,22 +349,21 @@ test.describe("Read-only public demo smoke", () => {
     }
     const rateWidget = page.getByTestId("inference-cost-per-million");
     const idleWidget = page.getByTestId("inference-idle-ranking");
-    if (total501) {
+    if (allocTotal501) {
       await expect(
         page.getByText("Inference cost tracking is not enabled on this OpenCost instance.").first(),
       ).toBeVisible();
     } else {
-      if (total200PositiveTokens) {
+      if (allocTotalEligibleRate) {
         await expect(rateWidget).toBeVisible();
         await expect(rateWidget).toContainText(/\$\d/);
-      } else if (total200PositiveCost) {
-        // Positive-cost models with zero tokens legitimately render "No tokens" or empty rate state
-        await expect(rateWidget.or(page.getByText(/No tokens|No inference|No data/i).first())).toBeVisible();
+      } else if (allocTotalPositiveCost) {
+        await expect(rateWidget).toContainText(/No tokens|No inference|No data/i);
       }
-      if (total200PositiveCost) {
+      if (allocTotalPositiveCost) {
         await expect(idleWidget).toBeVisible();
       } else {
-        await expect(page.getByText(/No inference|No data/i).first()).toBeVisible();
+        await expect(idleWidget).toContainText(/No inference|No data/i);
       }
     }
 

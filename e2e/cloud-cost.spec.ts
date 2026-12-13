@@ -87,9 +87,9 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
       .toBe(true);
     await page.keyboard.press("Escape");
 
-    // R01 & R04: Independent /cloudCost/view/totals and /cloudCost/status HTTP 500 failure & recovery
+    // Independent /cloudCost/view/totals HTTP 500 (siblings 200) -> recovery -> independent /cloudCost/status HTTP 500
     let failTotals = true;
-    let failStatus = true;
+    let failStatus = false;
     await api.install({
       overrides: {
         "/cloudCost/view/totals": async (_req, route) => {
@@ -111,23 +111,42 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
         },
       },
     });
+    // Phase 1: totals fails (500) while status/graph/table succeed (200) -> widget enters error state
     const totalsErrResp = page.waitForResponse(
       (r) => r.url().includes("/cloudCost/view/totals") && r.status() === 500,
     );
-    const statusErrResp = page.waitForResponse(
-      (r) => r.url().includes("/cloudCost/status") && r.status() === 500,
+    const statusOkPhase1 = page.waitForResponse(
+      (r) => r.url().includes("/cloudCost/status") && r.status() === 200,
     );
     await page.goto("/dashboard/3");
-    await Promise.all([totalsErrResp, statusErrResp]);
-    await expect(page.getByRole("heading", { name: "Cloud Cost" })).toBeVisible();
+    await Promise.all([totalsErrResp, statusOkPhase1]);
+    await expect(page.getByText("$175.00")).toHaveCount(0);
+    await expect(page.getByText("No cloud cost data available.").first()).toBeVisible();
 
+    // Phase 2: status fails independently (500) while totals/graph/table succeed (200) -> widget stays in error state
     failTotals = false;
-    failStatus = false;
-    const totalsOkResp = page.waitForResponse(
+    failStatus = true;
+    const totalsOkPhase2 = page.waitForResponse(
       (r) => r.url().includes("/cloudCost/view/totals") && r.status() === 200,
     );
+    const statusErrPhase2 = page.waitForResponse(
+      (r) => r.url().includes("/cloudCost/status") && r.status() === 500,
+    );
     await page.reload();
-    await totalsOkResp;
+    await Promise.all([totalsOkPhase2, statusErrPhase2]);
+    await expect(page.getByText("$175.00")).toHaveCount(0);
+    await expect(page.getByText("No cloud cost data available.").first()).toBeVisible();
+
+    // Phase 3: all four endpoints return 200 -> dashboard recovers and renders $175.00
+    failStatus = false;
+    const totalsOkPhase3 = page.waitForResponse(
+      (r) => r.url().includes("/cloudCost/view/totals") && r.status() === 200,
+    );
+    const statusOkPhase3 = page.waitForResponse(
+      (r) => r.url().includes("/cloudCost/status") && r.status() === 200,
+    );
+    await page.reload();
+    await Promise.all([totalsOkPhase3, statusOkPhase3]);
     await expect(page.getByText("$175.00").first()).toBeVisible();
   });
 

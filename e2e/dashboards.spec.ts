@@ -243,7 +243,7 @@ test.describe("Dashboards catalog, editor, and sharing (DB-01..18)", () => {
       [4, "table", /\$100\.00/], // cloud-costs-table (AWS $100.00 row)
       [5, ".cds--cc--chart-wrapper", /apps/], // cost-allocation-chart
       [6, "table", /apps/], // cost-allocation-table (apps namespace row)
-      [7, ".cds--cc--chart-wrapper, table", /prod-node-alpha|\$20\.00/], // assets-visualization
+      [7, ".cds--cc--chart-wrapper", /prod-node-alpha/], // assets-visualization (actual asset name, not generic currency tick)
       [8, ".cds--cc--chart-wrapper", /llama|gpt|claude|No inference/i], // inference-cost-chart
       [9, "[data-testid='inference-cost-per-million']", /llama|gpt|claude|\$/i], // inference-cost-per-million
       [10, "[data-testid='inference-idle-ranking']", /llama|gpt|claude|%/i], // inference-idle-ranking

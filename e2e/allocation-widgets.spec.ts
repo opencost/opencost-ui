@@ -78,15 +78,21 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       await expect(page.getByRole("cell", { name: `ns-7d-${gran}-namespace` })).toBeVisible();
     }
 
-    // AW-04 (R04): Exercise Aggregate by Carbon ComboBox groupings on Allocations dashboard
+    // AW-04: Exercise all 13 Aggregate by Carbon ComboBox groupings on Allocations dashboard
     const aggCombo = page.locator("#chart-alloc-aggregate");
     for (const [label, agg] of [
       ["Cluster", "cluster"],
+      ["Node", "node"],
       ["Controller Kind", "controllerKind"],
       ["Controller", "controller"],
-      ["Pod", "pod"],
+      ["DaemonSet", "daemonset"],
+      ["Deployment", "deployment"],
+      ["Job", "job"],
       ["Service", "service"],
-      ["Node", "node"],
+      ["StatefulSet", "statefulset"],
+      ["Pod", "pod"],
+      ["Container", "container"],
+      ["label:app.kubernetes.io/name", "label:app.kubernetes.io/name"],
       ["Namespace", "namespace"],
     ] as const) {
       await aggCombo.click();
@@ -351,12 +357,71 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       settledRcBarBox!.y + settledRcBarBox!.height / 2,
     );
     const rcLongTooltip = page.locator(".recharts-default-tooltip").first();
-    await expect(rcLongTooltip).toContainText(new RegExp(`${longLabel}\\s*:\\s*20(?!\\d)`));
+    await expect(rcLongTooltip).toContainText(new RegExp(`${longLabel}\\s*:\\s*20(?![\\d.])`));
     const rcTooltipClip = await rcLongTooltip.evaluate((el) => ({
       scrollWidth: el.scrollWidth,
       clientWidth: el.clientWidth,
     }));
     expect(rcTooltipClip.scrollWidth).toBeLessThanOrEqual(rcTooltipClip.clientWidth + 2);
+
+    // CH-04: Sibling Cloud Costs & Assets Carbon charts at narrow 480px viewport with 60-char label
+    await api.install({
+      overrides: {
+        "/cloudCost/view/graph": async (_req, route) => {
+          await route.fulfill({
+            status: 200,
+            json: {
+              code: 200,
+              data: [
+                {
+                  start: "2026-12-10T00:00:00Z",
+                  end: "2026-12-11T00:00:00Z",
+                  items: [{ name: longLabel, cost: 150 }],
+                },
+              ],
+            },
+          });
+        },
+        "/cloudCost/view/table": async (_req, route) => {
+          await route.fulfill({
+            status: 200,
+            json: {
+              code: 200,
+              data: [{ name: longLabel, cost: 150, kubernetesPercent: 0.5 }],
+            },
+          });
+        },
+        "/assets": async (_req, route) => {
+          await route.fulfill({
+            status: 200,
+            json: {
+              code: 200,
+              data: {
+                [longLabel]: {
+                  type: "Node",
+                  properties: { name: longLabel, provider: "AWS", cluster: "prod", category: "Compute" },
+                  labels: { displayName: longLabel },
+                  totalCost: 20,
+                  cpuCost: 12,
+                  ramCost: 8,
+                  end: "2026-12-11T00:00:00Z",
+                },
+              },
+            },
+          });
+        },
+      },
+    });
+    await page.setViewportSize({ width: 480, height: 800 });
+    await page.goto("/dashboard/3");
+    await expect(page.locator(".cds--cc--chart-wrapper").first()).toBeVisible();
+    await expect(page.getByText(longLabel).first()).toBeVisible();
+    await expect(page.getByText("$150.00").first()).toBeVisible();
+
+    await page.goto("/dashboard/4");
+    await expect(page.locator(".cds--cc--chart-wrapper").first()).toBeVisible();
+    await expect(page.getByText(longLabel).first()).toBeVisible();
+    await expect(page.getByText("$20.00").first()).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 800 });
   });
 

@@ -26,6 +26,9 @@ export function meta() {
   return [{ title: "OpenCost — External Costs" }];
 }
 
+type ReportError = { primary: string; secondary: string };
+type ExternalCostRow = Record<string, string>;
+
 const ExternalCosts = () => {
   const [window, setWindow] = React.useState(windowOptions[0].value);
   const [costType, setCostType] = React.useState(costTypeOptions[0].value);
@@ -34,14 +37,17 @@ const ExternalCosts = () => {
   const [aggregateBy, setAggregateBy] = React.useState(
     aggregationOptions[0].value,
   );
-  const [filters, setFilters] = React.useState([]);
-  const [currency, setCurrency] = React.useState("USD");
+  const [filters, setFilters] = React.useState<
+    { property: string; value: string }[]
+  >([]);
 
   const [init, setInit] = React.useState(false);
   const [fetch, setFetch] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
-  const [errors, setErrors] = React.useState([]);
-  const [showModal, setShowModal] = React.useState(false);
+  const [errors, setErrors] = React.useState<ReportError[]>([]);
+  const [showModal, setShowModal] = React.useState<
+    ExternalCostRow | false | null
+  >(false);
 
   const [externalCostData, setExternalCostData] = React.useState([]);
   const [externalCostTableData, setExternalCostTableData] = React.useState([]);
@@ -66,13 +72,14 @@ const ExternalCosts = () => {
       );
       if (resp) setExternalCostData(resp);
       else setExternalCostData([]);
-    } catch (err) {
-      console.log(err);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      console.log(e);
       setErrors([
         {
           primary: "Failed to load report data",
           secondary:
-            err.message ||
+            message ||
             "Please open an Issue with OpenCost if problems persist.",
         },
       ]);
@@ -92,13 +99,14 @@ const ExternalCosts = () => {
       );
       if (resp) setExternalCostTableData(resp);
       else setExternalCostTableData([]);
-    } catch (err) {
-      console.log(err);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      console.log(e);
       setErrors([
         {
           primary: "Failed to load report data",
           secondary:
-            err.message ||
+            message ||
             "Please open an Issue with OpenCost if problems persist.",
         },
       ]);
@@ -114,17 +122,20 @@ const ExternalCosts = () => {
     setLoading(false);
   }
 
-  function drilldown(row) {
+  function drilldown(row: ExternalCostRow) {
     if (
       ["domain", "accountName", "resourceType", "resourceName"].includes(
         aggregateBy,
       )
     ) {
+      const rowKey = (aggToKeyMapExternalCosts as Record<string, string>)[
+        aggregateBy
+      ];
       setFilters([
         ...filters,
         {
           property: aggregateBy,
-          value: row[aggToKeyMapExternalCosts[aggregateBy]],
+          value: row[rowKey],
         },
       ]);
       if (aggregateBy === "domain") setAggregateBy("accountName");
@@ -137,7 +148,6 @@ const ExternalCosts = () => {
   React.useEffect(() => {
     setWindow(searchParams.get("window") || "7d");
     setAggregateBy(searchParams.get("agg") || "domain");
-    setCurrency(searchParams.get("currency") || "USD");
     setCostType(searchParams.get("costType") || "blended");
     setSortBy(searchParams.get("sortBy") || "cost");
     setSortDirection(searchParams.get("sortDirection") || "desc");
@@ -173,17 +183,17 @@ const ExternalCosts = () => {
           <div style={{ display: "flex", flexFlow: "row", padding: 24 }}>
             <ExternalCostsControls
               costType={costType}
-              setCostType={(type) => {
+              setCostType={(type: string) => {
                 searchParams.set("costType", type);
                 navigate({ search: `?${searchParams.toString()}` });
               }}
               window={window}
-              setWindow={(win) => {
+              setWindow={(win: string) => {
                 searchParams.set("window", win);
                 navigate({ search: `?${searchParams.toString()}` });
               }}
               aggregateBy={aggregateBy}
-              setAggregateBy={(agg) => {
+              setAggregateBy={(agg: string) => {
                 setFilters([]);
                 searchParams.set("agg", agg);
                 navigate({ search: `?${searchParams.toString()}` });

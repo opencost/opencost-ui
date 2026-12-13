@@ -24,6 +24,7 @@ function loadFromStorage(): StoredSettings {
       }
     }
   } catch {
+    // Invalid JSON or storage unavailable - fall back to defaults
   }
   return {};
 }
@@ -34,6 +35,7 @@ function saveToStorage(settings: StoredSettings) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
     }
   } catch {
+    // Storage unavailable or full - keep the in-memory settings
   }
 }
 

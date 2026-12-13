@@ -63,13 +63,27 @@ const accumulateOptions = [
   { name: "Daily", value: false },
 ];
 
-function generateTitle({ window, aggregateBy, accumulate }) {
-  let windowName = get(find(windowOptions, { value: window }), "name", "");
+type ReportError = { primary: string; secondary: string };
+
+function generateTitle({
+  window,
+  aggregateBy,
+  accumulate,
+}: {
+  window: string;
+  aggregateBy: string;
+  accumulate: boolean;
+}) {
+  let windowName: string | null = get(
+    find(windowOptions, { value: window }),
+    "name",
+    "",
+  );
   if (windowName === "") {
     if (checkCustomWindow(window)) windowName = toVerboseTimeRange(window);
     else console.warn(`unknown window: ${window}`);
   }
-  let aggregationName = get(
+  const aggregationName = get(
     find(aggregationOptions, { value: aggregateBy }),
     "name",
     "",
@@ -86,8 +100,8 @@ const ReportsPage = () => {
   const [cumulativeData, setCumulativeData] = useState({});
   const [totalData, setTotalData] = useState({});
   const [loading, setLoading] = useState(true);
-  const [errors, setErrors] = useState([]);
-  const [includeIdle, setIncludeIdle] = useState();
+  const [errors, setErrors] = useState<ReportError[]>([]);
+  const [includeIdle, setIncludeIdle] = useState<boolean>();
 
   const routerLocation = useLocation();
   const searchParams = new URLSearchParams(routerLocation.search);
@@ -128,7 +142,7 @@ const ReportsPage = () => {
       "pod",
       "container",
     ];
-    const aggregateToFilterCount = {
+    const aggregateToFilterCount: Record<string, number> = {
       namespace: 0,
       controllerKind: 1,
       controller: 2,
@@ -150,9 +164,8 @@ const ReportsPage = () => {
     if (currentFilters.length > expectedFilterCount) {
       const trimmed = currentFilters.slice(0, expectedFilterCount);
       const np = new URLSearchParams(routerLocation.search);
-      trimmed.length > 0
-        ? np.set("filter", parseFilters(trimmed))
-        : np.delete("filter");
+      if (trimmed.length > 0) np.set("filter", parseFilters(trimmed));
+      else np.delete("filter");
       const ns = `?${np.toString()}`;
       if (routerLocation.search !== ns)
         navigate({ search: ns }, { replace: true });
@@ -162,9 +175,8 @@ const ReportsPage = () => {
       if (currentFilters[i].property !== filterHierarchy[i]) {
         const trimmed = currentFilters.slice(0, i);
         const np = new URLSearchParams(routerLocation.search);
-        trimmed.length > 0
-          ? np.set("filter", parseFilters(trimmed))
-          : np.delete("filter");
+        if (trimmed.length > 0) np.set("filter", parseFilters(trimmed));
+        else np.delete("filter");
         const ns = `?${np.toString()}`;
         if (routerLocation.search !== ns)
           navigate({ search: ns }, { replace: true });
@@ -209,7 +221,7 @@ const ReportsPage = () => {
         setAllocationData(allocationRange);
       } else {
         if (resp.message && resp.message.indexOf("boundary error") >= 0) {
-          let match = resp.message.match(/(ETL is \d+\.\d+% complete)/);
+          const match = resp.message.match(/(ETL is \d+\.\d+% complete)/);
           let secondary = "Try again after ETL build is complete";
           if (match && match.length > 0)
             secondary = `${match[1]}. ${secondary}`;
@@ -219,8 +231,9 @@ const ReportsPage = () => {
         }
         setAllocationData([]);
       }
-    } catch (err) {
-      if (err.message.indexOf("404") === 0) {
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (message.indexOf("404") === 0) {
         setErrors([
           {
             primary: "Failed to load report data",
@@ -233,7 +246,7 @@ const ReportsPage = () => {
           {
             primary: "Failed to load report data",
             secondary:
-              err.message ||
+              message ||
               "Please open an Issue on GitHub if problems persist.",
           },
         ]);
@@ -243,7 +256,7 @@ const ReportsPage = () => {
     setLoading(false);
   }
 
-  function handleBreadcrumbNavigate(level) {
+  function handleBreadcrumbNavigate(level: number) {
     const aggregateHierarchy = [
       "namespace",
       "controllerKind",
@@ -269,14 +282,14 @@ const ReportsPage = () => {
     const targetAgg = aggregateHierarchy[trimmedFilters.length] || "namespace";
     const np = new URLSearchParams(routerLocation.search);
     np.set("agg", targetAgg);
-    trimmedFilters.length > 0
-      ? np.set("filter", parseFilters(trimmedFilters))
-      : np.delete("filter");
+    if (trimmedFilters.length > 0)
+      np.set("filter", parseFilters(trimmedFilters));
+    else np.delete("filter");
     navigate({ search: `?${np.toString()}` });
   }
 
-  function drilldown(row) {
-    const drilldownHierarchy = {
+  function drilldown(row: { name?: string }) {
+    const drilldownHierarchy: Record<string, string> = {
       namespace: "controllerKind",
       controllerKind: "controller",
       controller: "pod",
@@ -285,7 +298,7 @@ const ReportsPage = () => {
     const nextAgg = drilldownHierarchy[aggregateBy];
     if (!nextAgg) return;
     if (!row.name || String(row.name).trim() === "") return;
-    const filterPropertyMap = {
+    const filterPropertyMap: Record<string, string> = {
       namespace: "namespace",
       controllerKind: "controllerKind",
       controller: "controllerName",
@@ -316,9 +329,8 @@ const ReportsPage = () => {
     ];
     const np = new URLSearchParams(routerLocation.search);
     np.set("agg", nextAgg);
-    newFilters.length > 0
-      ? np.set("filter", parseFilters(newFilters))
-      : np.delete("filter");
+    if (newFilters.length > 0) np.set("filter", parseFilters(newFilters));
+    else np.delete("filter");
     navigate({ search: `?${np.toString()}` });
   }
 
@@ -362,13 +374,13 @@ const ReportsPage = () => {
           <Controls
             windowOptions={windowOptions}
             window={win}
-            setWindow={(win) => {
+            setWindow={(win: string) => {
               searchParams.set("window", win);
               navigate({ search: `?${searchParams.toString()}` });
             }}
             aggregationOptions={aggregationOptions}
             aggregateBy={aggregateBy}
-            setAggregateBy={(agg) => {
+            setAggregateBy={(agg: string) => {
               const np = new URLSearchParams(routerLocation.search);
               np.set("agg", agg);
               np.delete("filter");
@@ -376,15 +388,15 @@ const ReportsPage = () => {
             }}
             accumulateOptions={accumulateOptions}
             accumulate={accumulate}
-            setAccumulate={(acc) => {
-              searchParams.set("acc", acc);
+            setAccumulate={(acc: boolean) => {
+              searchParams.set("acc", String(acc));
               navigate({ search: `?${searchParams.toString()}` });
             }}
             title={title}
             cumulativeData={cumulativeData}
             currency={currency}
             currencyOptions={currencyCodes}
-            setCurrency={(curr) => {
+            setCurrency={(curr: string) => {
               searchParams.set("currency", curr);
               navigate({ search: `?${searchParams.toString()}` });
             }}

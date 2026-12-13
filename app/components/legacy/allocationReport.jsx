@@ -56,14 +56,6 @@ const AllocationReport = ({
   aggregateBy,
   drilldown,
 }) => {
-  if (allocationData.length === 0) {
-    return (
-      <Typography variant="body2" style={{ padding: 24 }}>
-        No results
-      </Typography>
-    );
-  }
-
   const [order, setOrder] = React.useState("desc");
   const [orderBy, setOrderBy] = React.useState("totalCost");
   const [page, setPage] = useState(0);
@@ -73,6 +65,14 @@ const AllocationReport = ({
   useEffect(() => {
     setPage(0);
   }, [numData]);
+
+  if (allocationData.length === 0) {
+    return (
+      <Typography variant="body2" style={{ padding: 24 }}>
+        No results
+      </Typography>
+    );
+  }
 
   const lastPage = Math.floor(numData / rowsPerPage);
 

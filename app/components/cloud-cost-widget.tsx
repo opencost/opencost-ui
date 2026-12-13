@@ -119,11 +119,7 @@ function buildColorScale(points: ChartPoint[]): Record<string, string> {
   return scale;
 }
 
-function generateTitle(
-  window: string,
-  aggregateBy: string,
-  costMetric: string,
-): string {
+function generateTitle(window: string, aggregateBy: string): string {
   const winOpt = CLOUD_WINDOW_OPTIONS.find((o) => o.value === window);
   let windowName = winOpt?.name ?? "";
   if (windowName === "" && checkCustomWindow(window)) {
@@ -195,7 +191,6 @@ export default function CloudCostWidget({
     direction: "desc",
   });
 
-  const isItemLevel = !nextAggregation(effectiveAggregateBy);
   const [selectedItem, setSelectedItem] = useState<CloudCostRow | null>(null);
   const [itemDetailData, setItemDetailData] = useState<
     { date: string; cost: number }[]
@@ -233,7 +228,7 @@ export default function CloudCostWidget({
     return () => { cancelled = true; };
   }, [selectedItem]);
 
-  const title = generateTitle(window, effectiveAggregateBy, costMetric);
+  const title = generateTitle(window, effectiveAggregateBy);
 
   function handleDrilldown(row: CloudCostRow) {
     const nextAgg = nextAggregation(effectiveAggregateBy);

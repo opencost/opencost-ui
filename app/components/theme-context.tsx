@@ -77,7 +77,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setThemeState(next);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, next);
-    } catch {}
+    } catch {
+      // Storage unavailable or full - the theme applies for this session only
+    }
   }, []);
 
   const toggleTheme = useCallback(() => {

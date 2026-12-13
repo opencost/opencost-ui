@@ -4,7 +4,7 @@ import Typography from "@mui/material/Typography";
 
 import RangeChart from "./rangeChart";
 
-const CloudCostChart = ({ graphData, currency, n, height }) => {
+const CloudCostChart = ({ graphData, currency, height }) => {
   if (graphData.length === 0) {
     return <Typography variant="body2">No data</Typography>;
   }

@@ -130,7 +130,7 @@ const SelectWindow = ({ windowOptions, window, setWindow }) => {
               maxDate={new Date()}
               maxDateMessage="Date should not be after today."
               onChange={handleStartDateChange}
-              onError={(error, value) => {
+              onError={(error) => {
                 if (error === "maxDate") {
                   setStartDateHelperText("Date should not be after today.");
                 }
@@ -157,7 +157,7 @@ const SelectWindow = ({ windowOptions, window, setWindow }) => {
               maxDate={new Date()}
               maxDateMessage="Date should not be after today."
               onChange={handleEndDateChange}
-              onError={(error, value) => {
+              onError={(error) => {
                 if (error === "maxDate") {
                   setEndDateHelperText("Date should not be after today.");
                 }

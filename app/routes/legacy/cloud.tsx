@@ -29,6 +29,15 @@ export function meta() {
   return [{ title: "OpenCost — Cloud Costs" }];
 }
 
+type ReportError = { primary: string; secondary: string };
+
+type CloudCostData = {
+  tableRows?: Record<string, unknown>[];
+  graphData?: Record<string, unknown>[];
+  tableTotal?: Record<string, unknown> | null;
+  cloudCostStatus?: unknown[];
+};
+
 const CloudCosts = () => {
   const [title, setTitle] = React.useState(
     "Cumulative cost for last 7 days by account",
@@ -40,7 +49,9 @@ const CloudCosts = () => {
   const [costMetric, setCostMetric] = React.useState(
     costMetricOptions[0].value,
   );
-  const [filters, setFilters] = React.useState([]);
+  const [filters, setFilters] = React.useState<
+    { property: string; value: string }[]
+  >([]);
   const [currency, setCurrency] = React.useState("USD");
   const [selectedProviderId, setSelectedProviderId] = React.useState("");
   const [selectedItemName, setselectedItemName] = React.useState("");
@@ -49,16 +60,28 @@ const CloudCosts = () => {
   const [init, setInit] = React.useState(false);
   const [fetch, setFetch] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
-  const [errors, setErrors] = React.useState([]);
-  const [cloudCostData, setCloudCostData] = React.useState([]);
+  const [errors, setErrors] = React.useState<ReportError[]>([]);
+  const [cloudCostData, setCloudCostData] = React.useState<CloudCostData>({});
 
-  function generateTitle({ window, aggregateBy, costMetric }) {
-    let windowName = get(find(windowOptions, { value: window }), "name", "");
+  function generateTitle({
+    window,
+    aggregateBy,
+    costMetric,
+  }: {
+    window: string;
+    aggregateBy: string;
+    costMetric: string;
+  }) {
+    let windowName: string | null = get(
+      find(windowOptions, { value: window }),
+      "name",
+      "",
+    );
     if (windowName === "") {
       if (checkCustomWindow(window)) windowName = toVerboseTimeRange(window);
       else console.warn(`unknown window: ${window}`);
     }
-    let aggregationName = get(
+    const aggregationName = get(
       find(aggregationOptions, { value: aggregateBy }),
       "name",
       "",
@@ -92,7 +115,7 @@ const CloudCosts = () => {
         setCloudCostData(resp);
       } else {
         if (resp.message && resp.message.indexOf("boundary error") >= 0) {
-          let match = resp.message.match(/(ETL is \d+\.\d+% complete)/);
+          const match = resp.message.match(/(ETL is \d+\.\d+% complete)/);
           let secondary = "Try again after ETL build is complete";
           if (match && match.length > 0)
             secondary = `${match[1]}. ${secondary}`;
@@ -100,10 +123,11 @@ const CloudCosts = () => {
             { primary: "Data unavailable while ETL is building", secondary },
           ]);
         }
-        setCloudCostData([]);
+        setCloudCostData({});
       }
-    } catch (err) {
-      if (err.message.indexOf("404") === 0) {
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (message.indexOf("404") === 0) {
         setErrors([
           {
             primary: "Failed to load report data",
@@ -116,17 +140,21 @@ const CloudCosts = () => {
           {
             primary: "Failed to load report data",
             secondary:
-              err.message ||
+              message ||
               "Please open an Issue with OpenCost if problems persist.",
           },
         ]);
       }
-      setCloudCostData([]);
+      setCloudCostData({});
     }
     setLoading(false);
   }
 
-  function drilldown(row) {
+  function drilldown(row: {
+    name: string;
+    providerID: string;
+    labelName?: string;
+  }) {
     if (aggregateBy.includes("item")) {
       try {
         setSelectedProviderId(row.providerID);
@@ -229,27 +257,26 @@ const CloudCosts = () => {
             <CloudCostEditControls
               windowOptions={windowOptions}
               window={window}
-              setWindow={(win) => {
+              setWindow={(win: string) => {
                 searchParams.set("window", win);
                 navigate({ search: `?${searchParams.toString()}` });
               }}
               aggregationOptions={aggregationOptions}
               aggregateBy={aggregateBy}
-              setAggregateBy={(agg) => {
+              setAggregateBy={(agg: string) => {
                 setFilters([]);
                 searchParams.set("agg", agg);
                 navigate({ search: `?${searchParams.toString()}` });
               }}
               costMetricOptions={costMetricOptions}
               costMetric={costMetric}
-              setCostMetric={(c) => {
+              setCostMetric={(c: string) => {
                 searchParams.set("costMetric", c);
                 navigate({ search: `?${searchParams.toString()}` });
               }}
-              title={title}
               currency={currency}
               currencyOptions={currencyCodes}
-              setCurrency={(curr) => {
+              setCurrency={(curr: string) => {
                 searchParams.set("currency", curr);
                 navigate({ search: `?${searchParams.toString()}` });
               }}

@@ -17,5 +17,22 @@
     "project": ["./tsconfig.json"]
   },
   "plugins": ["@typescript-eslint"],
-  "ignorePatterns": ["node_modules", "build", "dist"]
+  "ignorePatterns": ["node_modules", "build", "dist", "standard", "coverage"],
+  "rules": {
+    "@typescript-eslint/no-unused-vars": [
+      "error",
+      { "argsIgnorePattern": "^_", "ignoreRestSiblings": true }
+    ],
+    "@typescript-eslint/no-explicit-any": "warn",
+    "react-hooks/set-state-in-effect": "warn",
+    "react-hooks/static-components": "warn",
+    "react-hooks/purity": "warn",
+    "react-hooks/immutability": "warn"
+  },
+  "overrides": [
+    {
+      "files": ["next.config.js"],
+      "env": { "node": true }
+    }
+  ]
 }

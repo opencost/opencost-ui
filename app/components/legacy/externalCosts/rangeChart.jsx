@@ -88,7 +88,7 @@ const RangeChart = ({ data, currency, height, aggregateBy }) => {
     const assignmentOrder = [];
     let p = 0;
 
-    orderedDataPoints.forEach(({ graph, start, end }) => {
+    orderedDataPoints.forEach(({ graph }) => {
       graph.forEach((item) => {
         const key =
           item[aggToKeyMapExternalCosts[aggregateBy]] || "Unallocated";
@@ -108,11 +108,7 @@ const RangeChart = ({ data, currency, height, aggregateBy }) => {
     return { bars, labels, keyToFill };
   };
 
-  const {
-    bars: barData,
-    labels: barLabels,
-    keyToFill,
-  } = getDataForGraph(data.timeseries);
+  const { bars: barData, keyToFill } = getDataForGraph(data.timeseries);
 
   const CustomTooltip = (params) => {
     const { active, payload } = params;

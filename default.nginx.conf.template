@@ -50,11 +50,9 @@ server {
     # directives, so no location below sets add_header. If one ever must, repeat
     # these lines there.
     # index.html has inline <script> blocks (React Router SPA bootstrap and the
-    # theme script). sub_filter tags each one with a per-request nonce
-    # ($request_id) that script-src allows. Keep in step with the opencost-helm-chart
-    # configmap-frontend.yaml.
-    sub_filter '<script' '<script nonce="$request_id"';
-    sub_filter_once off;
+    # theme script). The sub_filter lines in the static UI location below tag
+    # each one with a per-request nonce ($request_id) that script-src allows.
+    # Keep in step with the opencost-helm-chart configmap-frontend.yaml.
     add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'nonce-$request_id'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
     add_header X-Frame-Options "DENY" always;
     add_header X-Content-Type-Options "nosniff" always;
@@ -72,6 +70,10 @@ server {
         alias ${NGINX_ROOT}/;
         index index.html index.htm;
         try_files $uri $uri/ @ui_spa_fallback;
+        # Add the CSP nonce to the UI's own HTML only, not to responses from
+        # the API proxy locations.
+        sub_filter '<script' '<script nonce="$request_id"';
+        sub_filter_once off;
     }
 
     location @ui_spa_fallback {

@@ -82,7 +82,7 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
 
   test("AW-07, CH-01, CH-02, CH-03, CH-04 (R05): mandatory Carbon chart mode, legend, Show as table, CSV, and PNG signature/dimensions", async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.goto("/dashboard/2");
     await expect(page.getByText("$41.00").first()).toBeVisible();
 
@@ -205,12 +205,17 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       );
     }
     // R05: Scoped light (white) and dark (g100) chart PNG captures verified via inspectImageBytes
+    // and attached to the Playwright report artifacts
     const chartWrapper = page.locator(".cds--cc--chart-wrapper").first();
     const lightPng = await chartWrapper.screenshot({ type: "png" });
     const lightInfo = inspectImageBytes(lightPng);
     expect(lightInfo.format).toBe("png");
     expect(lightInfo.width).toBeGreaterThan(100);
     expect(lightInfo.height).toBeGreaterThan(100);
+    await testInfo.attach("allocation-chart-light.png", {
+      body: lightPng,
+      contentType: "image/png",
+    });
 
     await page.getByRole("button", { name: "Toggle theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-carbon-theme", "g100");
@@ -221,11 +226,15 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
     expect(darkInfo.width).toBeGreaterThan(100);
     expect(darkInfo.height).toBeGreaterThan(100);
     expect(Buffer.compare(lightPng, darkPng)).not.toBe(0);
+    await testInfo.attach("allocation-chart-dark.png", {
+      body: darkPng,
+      contentType: "image/png",
+    });
 
     await page.getByRole("button", { name: "Toggle theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-carbon-theme", "white");
 
-    // R05: Narrow container (480px) + long-label resilience
+    // R05: Narrow container (480px) chart layout check
     await page.setViewportSize({ width: 480, height: 800 });
     await expect(chartWrapper).toBeVisible();
     const narrowBox = await chartWrapper.boundingBox();
@@ -417,9 +426,9 @@ test.describe("Allocation widgets and Carbon charts (AW-01..12, CH-01..04)", () 
       await page.getByLabel("Window").selectOption("24h");
       await expect(page.getByRole("cell", { name: "fresh-ns" })).toBeVisible();
 
-      // R10: Synchronize consumer settlement after slowResp finishes using microtask + two animation
-      // frames (resolves deterministically regardless of whether a fixed product mutates the DOM or
-      // ignores the stale response, never timing out before test.fail).
+      // R10: Release the slow 14d response, await its transport completion, and yield microtasks
+      // plus two animation frames for the CostAllocationTable effect continuation before arming
+      // test.fail() strictly on fresh-ns preservation (so setup/transport errors cannot satisfy test.fail).
       releaseSlow();
       const slowResp = await slowResponsePromise;
       await slowResp.finished();

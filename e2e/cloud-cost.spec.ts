@@ -177,19 +177,30 @@ test.describe("Cloud Cost widgets and reports (CL-01..16)", () => {
         },
       },
     });
+    const waitCloudTable = () =>
+      page.waitForResponse((r) => r.url().includes("/cloudCost/view/table"));
+
+    const emptyResp = waitCloudTable();
     await page.locator("#report-window-preset").selectOption("last7");
+    await emptyResp;
     await expect(page.getByText(/No data|Total:\s*\$0\.00/i).first()).toBeVisible();
 
     mode = "malformed";
+    const malformedResp = waitCloudTable();
     await page.locator("#report-window-preset").selectOption("today");
+    await malformedResp;
     await expect(page.getByText(/No data|Total:\s*\$0\.00|error/i).first()).toBeVisible();
 
     mode = "error";
+    const errorResp = waitCloudTable();
     await page.locator("#report-window-preset").selectOption("last14");
+    await errorResp;
     await expect(page.getByText(/500|failed|error/i).first()).toBeVisible();
 
     mode = "ok";
+    const okResp = waitCloudTable();
     await page.locator("#report-window-preset").selectOption("yesterday");
+    await okResp;
     await expect(page.getByText("$150.00").first()).toBeVisible();
     const [recoveredDownload] = await Promise.all([
       page.waitForEvent("download"),

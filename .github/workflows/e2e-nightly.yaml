@@ -38,8 +38,10 @@ jobs:
       - name: Build production UI
         run: npm run build
 
-      - name: Run Firefox and WebKit representative journeys
-        run: npx playwright test --project=firefox --project=webkit
+      - name: Run Firefox and WebKit representative journeys plus scheduled light/dark chart captures
+        run: |
+          npx playwright test --project=firefox --project=webkit
+          npx playwright test e2e/allocation-widgets.spec.ts --project=ui-contract --grep "CH-01"
 
       - name: Upload cross-browser diagnostics
         if: always()

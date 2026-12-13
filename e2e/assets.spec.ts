@@ -236,12 +236,26 @@ test.describe("Infrastructure Assets (AS-01..14)", () => {
       ),
     ).toBe(true);
 
-    // Exercise includeIdle toggle & report grouping controls (R04)
+    // Exercise includeIdle toggle & Assets report grouping controls (R04)
     await page.getByLabel("Include idle costs").uncheck();
     await expect
       .poll(() => api.requests.some((r) => r.path === "/assets" && r.params.includeIdle === "false"))
       .toBe(true);
     await page.getByLabel("Include idle costs").check();
+
+    const groupSelect = page.locator("select").filter({ hasText: "Asset Type" }).first();
+    for (const [val, headingPart] of [
+      ["category", "Category"],
+      ["provider", "Provider"],
+      ["cluster", "Cluster"],
+      ["assetType", "Asset Type"],
+    ] as const) {
+      await groupSelect.selectOption(val);
+      await expect(page.getByText(`Infrastructure Assets by ${headingPart}`)).toBeVisible();
+      await expect
+        .poll(() => api.requests.some((r) => r.path === "/assets" && r.params.aggregate === val))
+        .toBe(true);
+    }
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),

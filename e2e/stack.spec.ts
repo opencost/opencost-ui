@@ -255,17 +255,16 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
       const tableRows = tableDialog.locator("tbody tr");
       const rowCount = await tableRows.count();
       expect(rowCount).toBeGreaterThan(0);
-      // Verify committed completed-UTC-day rows match yesterday's date and sum to apiInfTotal
+      // Verify committed completed-UTC-day rows match buildInferenceChartData's MM/DD date label
+      // alongside the expected model name before summing against apiInfTotal
       const yesterdayIsoPrefix = completedWindow.split(",")[0].slice(0, 10);
       const yDate = new Date(`${yesterdayIsoPrefix}T00:00:00Z`);
-      const yMonthShort = yDate.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
-      const yDay = String(yDate.getUTCDate());
+      const expectedMmDd = `${String(yDate.getUTCMonth() + 1).padStart(2, "0")}/${String(yDate.getUTCDate()).padStart(2, "0")}`;
       const dialogText = await tableDialog.innerText();
       expect(
-        dialogText.includes(yesterdayIsoPrefix) ||
-          (dialogText.includes(yMonthShort) && dialogText.includes(yDay)),
-        `Expected Inference tabular dialog to show completed UTC day ${yesterdayIsoPrefix}, got: ${dialogText.slice(0, 200)}`,
-      ).toBe(true);
+        dialogText,
+        `Expected Inference tabular dialog to include completed UTC day label "${expectedMmDd}"`,
+      ).toContain(expectedMmDd);
       let uiTrendSum = 0;
       for (let i = 0; i < rowCount; i++) {
         const valCell = await tableRows.nth(i).locator("td").last().innerText();

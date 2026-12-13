@@ -185,18 +185,23 @@ test.describe("Read-only public demo smoke", () => {
           }
         } else if (r.url.includes("/view/graph")) {
           expect(Array.isArray(r.body?.data), `Expected array data on ${r.url}`).toBe(true);
+          for (const bucket of (r.body?.data as Array<{ start?: unknown; items?: Array<{ cost?: unknown }> }>) ?? []) {
+            expect(typeof bucket?.start).toBe("string");
+            expect(Array.isArray(bucket?.items)).toBe(true);
+            for (const item of bucket.items ?? []) {
+              expect(typeof item?.cost).toBe("number");
+            }
+          }
         } else if (r.url.includes("/view/totals")) {
           const totalsData = r.body?.data as { combined?: { cost?: unknown } } | undefined;
           expect(
             totalsData !== null &&
               typeof totalsData === "object" &&
               totalsData.combined !== null &&
-              typeof totalsData.combined === "object",
-            `Expected non-null data.combined object on ${r.url}`,
+              typeof totalsData.combined === "object" &&
+              typeof totalsData.combined.cost === "number",
+            `Expected non-null data.combined.cost number on ${r.url}`,
           ).toBe(true);
-          if (totalsData?.combined && "cost" in totalsData.combined) {
-            expect(typeof totalsData.combined.cost).toBe("number");
-          }
         } else if (!r.url.includes("/status")) {
           const cloudData = r.body?.data as { sets?: unknown } | undefined;
           expect(Array.isArray(cloudData?.sets), `Expected data.sets array on ${r.url}`).toBe(true);
@@ -263,19 +268,32 @@ test.describe("Read-only public demo smoke", () => {
     } else {
       for (const r of infResps) {
         if (r.url.includes("/inferenceCost/total")) {
-          const data = r.body?.data as { inferenceCosts?: unknown } | undefined;
+          const data = r.body?.data as {
+            inferenceCosts?: Record<string, { totalCost?: unknown }>;
+          } | undefined;
           expect(
             data !== null &&
               typeof data === "object" &&
               data.inferenceCosts !== null &&
               typeof data.inferenceCosts === "object",
           ).toBe(true);
+          for (const entry of Object.values(data?.inferenceCosts ?? {})) {
+            expect(typeof entry?.totalCost).toBe("number");
+          }
         } else if (r.url.includes("/inferenceCost/timeseries")) {
-          const data = r.body?.data as { inferenceCostSets?: unknown } | undefined;
+          const data = r.body?.data as {
+            inferenceCostSets?: Array<{ inferenceCosts?: Record<string, { totalCost?: unknown }> }>;
+          } | undefined;
           expect(
             Array.isArray(data?.inferenceCostSets),
             `Expected data.inferenceCostSets array on ${r.url}`,
           ).toBe(true);
+          for (const set of data?.inferenceCostSets ?? []) {
+            expect(set?.inferenceCosts && typeof set.inferenceCosts === "object").toBe(true);
+            for (const entry of Object.values(set?.inferenceCosts ?? {})) {
+              expect(typeof entry?.totalCost).toBe("number");
+            }
+          }
         }
       }
     }
@@ -357,7 +375,8 @@ test.describe("Read-only public demo smoke", () => {
     await page.goto("/non-existent-demo-smoke-route");
     await expect(page.getByText("404")).toBeVisible();
 
-    // 8. Verify ACTUAL versioned storage keys were never mutated
+    // 8. Verify zero network failures across all views and ACTUAL versioned storage keys untouched
+    expect(failedRequests).toEqual([]);
     const storageCheck = await page.evaluate(() => ({
       dashboards: window.localStorage.getItem("opencost-dashboards-v2"),
       reports: window.localStorage.getItem("opencost-reports-v1"),

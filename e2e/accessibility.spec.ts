@@ -253,27 +253,44 @@ test.describe("Accessibility, keyboard focus contracts, and mobile 390x844 layou
     await page.keyboard.type("Namespace");
     await expect(page.getByText("Namespace Cost Trend")).toBeVisible();
 
-    // R06: Keyboard navigation for Dashboard edit layout & widget tile controls
+    // R06: Keyboard reachability for Dashboard edit layout & widget tile controls via Tab (no direct focus)
     await page.goto("/dashboard/2");
     await page.getByRole("button", { name: "Edit", exact: true }).press("Enter");
     const saveLayoutBtn = page.getByRole("button", { name: "Save Layout" });
     await expect(saveLayoutBtn).toBeVisible();
-    const firstTileDuplicate = page.getByRole("button", { name: "Duplicate" }).first();
-    await firstTileDuplicate.focus();
-    await expect(firstTileDuplicate).toBeFocused();
+    await saveLayoutBtn.focus();
+    let reachedDuplicate = false;
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press("Tab");
+      const text = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+      if (text === "Duplicate") {
+        reachedDuplicate = true;
+        break;
+      }
+    }
+    expect(reachedDuplicate, "Expected Duplicate tile action to be reachable via Tab from Save Layout").toBe(true);
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Remove" }).first()).toBeFocused();
     await page.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
     await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
 
-    // R06: Keyboard filter-value suggestion selection on Report builder
+    // R06: Keyboard reachability for filter-value suggestion on Report builder via Tab from input
     await page.goto("/report/report-1");
     await page.getByRole("button", { name: /\+ Add Filter Group/i }).press("Enter");
     const filterValInput = page.getByPlaceholder("Value").first();
     await filterValInput.focus();
-    const suggestionBtn = page.getByRole("button", { name: "apps" }).first();
-    await expect(suggestionBtn).toBeVisible();
-    await suggestionBtn.press("Enter");
+    await expect(page.getByRole("button", { name: "apps" }).first()).toBeVisible();
+    let reachedSuggestion = false;
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("Tab");
+      const text = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+      if (text === "apps") {
+        reachedSuggestion = true;
+        await page.keyboard.press("Enter");
+        break;
+      }
+    }
+    expect(reachedSuggestion, "Expected 'apps' suggestion button to be reachable via Tab from Value input").toBe(true);
     await expect(filterValInput).toHaveValue("apps");
   });
 

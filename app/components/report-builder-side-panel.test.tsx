@@ -58,10 +58,10 @@ function StatefulSidePanel({
 describe("ReportBuilderSidePanel", () => {
   it("mutates Allocation measures, groupings, filters, custom UTC dates, chartType, and layer with exact payloads", () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-03-09T12:00:00Z"));
+    vi.setSystemTime(new Date("2026-12-10T12:00:00Z"));
     try {
       let latest = makeReport("allocation");
-      expect(latest.query.window).toBe("2026-03-08T00:00:00Z,2026-03-08T23:59:59Z");
+      expect(latest.query.window).toBe("2026-12-09T00:00:00Z,2026-12-09T23:59:59Z");
       const onRun = vi.fn();
 
       render(
@@ -81,7 +81,7 @@ describe("ReportBuilderSidePanel", () => {
 
       const windowPreset = document.querySelector<HTMLSelectElement>("#report-window-preset")!;
       fireEvent.change(windowPreset, { target: { value: "today" } });
-      expect(latest.query.window).toBe("2026-03-09T00:00:00Z,2026-03-09T23:59:59Z");
+      expect(latest.query.window).toBe("2026-12-10T00:00:00Z,2026-12-10T23:59:59Z");
 
       const allocGran = document.querySelector<HTMLSelectElement>("#report-granularity")!;
       fireEvent.change(allocGran, { target: { value: "week" } });

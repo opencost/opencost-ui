@@ -1,0 +1,79 @@
+# Configuration for actions/dependency-review-action, used by
+# .github/workflows/dependency-review.yaml. The check fails a pull request
+# that adds or updates a dependency with a known vulnerability, or with a
+# licence that is not allowed below.
+
+# Fail on vulnerabilities of any severity, in runtime and development
+# (build and test) dependencies.
+fail-on-severity: low
+fail-on-scopes:
+  - runtime
+  - development
+
+# Licences allowed without review: Apache-2.0, and the licences on the CNCF
+# Allowlist License Policy:
+# https://github.com/cncf/foundation/blob/main/policies-guidance/allowed-third-party-license-policy.md
+# TODO(maintainer): confirm that this list matches the CNCF policy that the
+# project follows.
+allow-licenses:
+  - Apache-2.0
+  - 0BSD
+  - BSD-2-Clause
+  - BSD-2-Clause-FreeBSD
+  - BSD-3-Clause
+  - CDLA-Permissive-2.0
+  - ISC
+  - MIT
+  - MIT-0
+  - OpenSSL
+  - OpenSSL-standalone
+  - PostgreSQL
+  - PSF-2.0
+  - Python-2.0
+  - Python-2.0.1
+  - SSLeay-standalone
+  - Unicode-3.0
+  - UPL-1.0
+  - X11
+  - Zlib
+
+# Current dependencies whose licence is not in the list above. They are
+# exempt from the licence check so that updates to them do not fail it;
+# new dependencies are not.
+# TODO(maintainer): confirm that each is covered by a CNCF licence exception
+# (https://exceptions.cncf.io/), or replace it, and remove entries that are
+# no longer used.
+allow-dependencies-licenses:
+  # OFL-1.1: IBM Plex fonts, bundled through @carbon/react
+  - pkg:npm/@ibm/plex
+  - pkg:npm/@ibm/plex-mono
+  - pkg:npm/@ibm/plex-sans
+  - pkg:npm/@ibm/plex-sans-arabic
+  - pkg:npm/@ibm/plex-sans-devanagari
+  - pkg:npm/@ibm/plex-sans-hebrew
+  - pkg:npm/@ibm/plex-sans-thai
+  - pkg:npm/@ibm/plex-sans-thai-looped
+  - pkg:npm/@ibm/plex-serif
+  # Unlicense: isbot (React Router), robust-predicates (Carbon Charts via d3)
+  - pkg:npm/isbot
+  - pkg:npm/robust-predicates
+  # MPL-2.0: CSS tooling used at build time by Vite and Tailwind CSS
+  - pkg:npm/lightningcss
+  - pkg:npm/lightningcss-android-arm64
+  - pkg:npm/lightningcss-darwin-arm64
+  - pkg:npm/lightningcss-darwin-x64
+  - pkg:npm/lightningcss-freebsd-x64
+  - pkg:npm/lightningcss-linux-arm-gnueabihf
+  - pkg:npm/lightningcss-linux-arm64-gnu
+  - pkg:npm/lightningcss-linux-arm64-musl
+  - pkg:npm/lightningcss-linux-x64-gnu
+  - pkg:npm/lightningcss-linux-x64-musl
+  - pkg:npm/lightningcss-win32-arm64-msvc
+  - pkg:npm/lightningcss-win32-x64-msvc
+  # BlueOak-1.0.0: lint and test tooling
+  - pkg:npm/lru-cache
+  - pkg:npm/minimatch
+  # CC-BY-4.0: browser support data used at build time
+  - pkg:npm/caniuse-lite
+  # CC0-1.0: CSS data used by jsdom in unit tests
+  - pkg:npm/mdn-data

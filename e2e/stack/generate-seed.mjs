@@ -1,0 +1,77 @@
+import fs from "node:fs";
+import path from "node:path";
+
+/**
+ * Generates an OpenMetrics file covering the previous completed UTC day (yesterday 00:00Z..23:55Z)
+ * with deterministic Kubernetes node, pod, container, and PVC metrics so `promtool tsdb
+ * create-blocks-from openmetrics` seeds a disposable Prometheus instance for OpenCost stack tests.
+ */
+const outDir = process.argv[2] || path.resolve(process.cwd(), "e2e/stack/.seed");
+fs.mkdirSync(outDir, { recursive: true });
+
+const now = new Date();
+const yesterdayStartUtc = Date.UTC(
+  now.getUTCFullYear(),
+  now.getUTCMonth(),
+  now.getUTCDate() - 1,
+  0,
+  0,
+  0,
+);
+const startSec = Math.floor(yesterdayStartUtc / 1000);
+const stepSec = 300; // 5-minute intervals over 24h (288 samples)
+const samples = 288;
+
+const lines = [
+  "# TYPE node_total_hourly_cost gauge",
+  "# TYPE node_cpu_hourly_cost gauge",
+  "# TYPE node_ram_hourly_cost gauge",
+  "# TYPE kube_node_status_capacity gauge",
+  "# TYPE kube_node_labels gauge",
+  "# TYPE kube_pod_container_resource_requests gauge",
+  "# TYPE container_cpu_usage_seconds_total counter",
+  "# TYPE container_memory_working_set_bytes gauge",
+  "# TYPE kube_pod_status_phase gauge",
+  "# TYPE kube_pod_owner gauge",
+  "# TYPE pod_pvc_allocation gauge",
+  "# TYPE pv_hourly_cost gauge",
+];
+
+for (let i = 0; i < samples; i++) {
+  const ts = startSec + i * stepSec;
+  lines.push(
+    `node_total_hourly_cost{node="node-1",instance="node-1",provider_id="aws:///us-east-1a/i-seed01"} 0.50 ${ts}`,
+    `node_cpu_hourly_cost{node="node-1",instance="node-1"} 0.08 ${ts}`,
+    `node_ram_hourly_cost{node="node-1",instance="node-1"} 0.02 ${ts}`,
+    `kube_node_status_capacity{node="node-1",resource="cpu",unit="core"} 4 ${ts}`,
+    `kube_node_status_capacity{node="node-1",resource="memory",unit="byte"} 17179869184 ${ts}`,
+    `kube_node_labels{node="node-1",label_topology_kubernetes_io_region="us-east-1"} 1 ${ts}`,
+    `kube_pod_container_resource_requests{namespace="payments",pod="checkout-0",container="api",node="node-1",resource="cpu",unit="core"} 1 ${ts}`,
+    `kube_pod_container_resource_requests{namespace="payments",pod="checkout-0",container="api",node="node-1",resource="memory",unit="byte"} 2147483648 ${ts}`,
+    `container_cpu_usage_seconds_total{namespace="payments",pod="checkout-0",container="api",node="node-1"} ${i * 150} ${ts}`,
+    `container_memory_working_set_bytes{namespace="payments",pod="checkout-0",container="api",node="node-1"} 1073741824 ${ts}`,
+    `kube_pod_status_phase{namespace="payments",pod="checkout-0",phase="Running"} 1 ${ts}`,
+    `kube_pod_owner{namespace="payments",pod="checkout-0",owner_kind="Deployment",owner_name="checkout"} 1 ${ts}`,
+    `kube_pod_container_resource_requests{namespace="analytics",pod="worker-0",container="batch",node="node-1",resource="cpu",unit="core"} 0.5 ${ts}`,
+    `kube_pod_container_resource_requests{namespace="analytics",pod="worker-0",container="batch",node="node-1",resource="memory",unit="byte"} 1073741824 ${ts}`,
+    `container_cpu_usage_seconds_total{namespace="analytics",pod="worker-0",container="batch",node="node-1"} ${i * 75} ${ts}`,
+    `container_memory_working_set_bytes{namespace="analytics",pod="worker-0",container="batch",node="node-1"} 536870912 ${ts}`,
+    `kube_pod_status_phase{namespace="analytics",pod="worker-0",phase="Running"} 1 ${ts}`,
+    `kube_pod_owner{namespace="analytics",pod="worker-0",owner_kind="Deployment",owner_name="worker"} 1 ${ts}`,
+    `pod_pvc_allocation{namespace="payments",pod="checkout-0",persistentvolume="pv-seed-1",persistentvolumeclaim="pvc-seed-1"} 10737418240 ${ts}`,
+    `pv_hourly_cost{volumename="pv-seed-1"} 0.01 ${ts}`,
+  );
+}
+
+lines.push("# EOF");
+const metricsPath = path.join(outDir, "seed.openmetrics");
+fs.writeFileSync(metricsPath, lines.join("\n") + "\n", "utf8");
+
+const promConfigPath = path.join(outDir, "prometheus.yml");
+fs.writeFileSync(
+  promConfigPath,
+  `global:\n  scrape_interval: 60s\nscrape_configs: []\n`,
+  "utf8",
+);
+
+console.log(`Generated seeded OpenMetrics at ${metricsPath} (${samples} steps)`);

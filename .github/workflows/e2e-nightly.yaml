@@ -41,11 +41,10 @@ jobs:
 
   stack-reconciliation:
     runs-on: ubuntu-latest
-    services:
-      opencost:
-        image: ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e
-        ports:
-          - 9003:9003
+    strategy:
+      fail-fast: false
+      matrix:
+        stack_mode: [integration-off, integration-on]
     steps:
       - uses: actions/checkout@v7
 
@@ -63,16 +62,79 @@ jobs:
       - name: Build production UI
         run: npm run build
 
-      - name: Run pinned OpenCost stack tests
+      - name: Provision disposable seeded Prometheus and pinned OpenCost stack
+        run: |
+          set -euo pipefail
+          SEED_DIR="${RUNNER_TEMP}/opencost-seed"
+          TSDB_DIR="${RUNNER_TEMP}/prometheus-tsdb"
+          mkdir -p "${SEED_DIR}" "${TSDB_DIR}"
+          node e2e/stack/generate-seed.mjs "${SEED_DIR}"
+
+          docker network create opencost-e2e-net
+
+          # Seed completed-UTC-day TSDB blocks using pinned Prometheus promtool
+          docker run --rm --entrypoint /bin/promtool \
+            -v "${SEED_DIR}:/seed:ro" \
+            -v "${TSDB_DIR}:/tsdb" \
+            prom/prometheus:v2.55.1 \
+            tsdb create-blocks-from openmetrics /seed/seed.openmetrics /tsdb
+
+          docker run -d --name e2e-prometheus --network opencost-e2e-net \
+            -v "${SEED_DIR}/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
+            -v "${TSDB_DIR}:/prometheus" \
+            -p 9090:9090 \
+            prom/prometheus:v2.55.1 \
+            --config.file=/etc/prometheus/prometheus.yml \
+            --storage.tsdb.path=/prometheus
+
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:9090/-/ready >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          EXTRA_ENV=()
+          if [ "${{ matrix.stack_mode }}" = "integration-on" ]; then
+            EXTRA_ENV+=(
+              -e CLOUD_COST_ENABLED=true
+              -e CUSTOM_COST_ENABLED=true
+              -e INFERENCE_COST_ENABLED=true
+            )
+          fi
+
+          docker run -d --name e2e-opencost --network opencost-e2e-net \
+            -p 9003:9003 \
+            -e PROMETHEUS_SERVER_ENDPOINT=http://e2e-prometheus:9090 \
+            -e CLOUD_PROVIDER_API_KEY="" \
+            "${EXTRA_ENV[@]}" \
+            ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e
+
+          for i in $(seq 1 60); do
+            if curl -sf "http://127.0.0.1:9003/healthz" >/dev/null && \
+               curl -sf "http://127.0.0.1:9003/allocation/compute?window=yesterday&aggregate=namespace&accumulate=true" >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+
+      - name: Run pinned OpenCost stack tests (${{ matrix.stack_mode }})
         env:
           OPENCOST_API_URL: http://127.0.0.1:9003
+          OPENCOST_STACK_MODE: ${{ matrix.stack_mode }}
         run: npm run test:e2e:stack
+
+      - name: Tear down disposable stack containers
+        if: always()
+        run: |
+          docker rm -f e2e-opencost e2e-prometheus || true
+          docker network rm opencost-e2e-net || true
 
       - name: Upload stack diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-stack-diagnostics
+          name: playwright-stack-diagnostics-${{ matrix.stack_mode }}
           path: |
             playwright-report/
             test-results/

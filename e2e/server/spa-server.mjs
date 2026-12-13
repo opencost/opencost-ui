@@ -40,7 +40,10 @@ const server = http.createServer(async (req, res) => {
 
   if (API_PROXY_TARGET && pathname.startsWith("/model/")) {
     try {
-      const targetUrl = new URL(reqUrl, API_PROXY_TARGET);
+      // Strip the /model deployment prefix before forwarding to the raw OpenCost API
+      // (mirrors vite.config.ts rewrite and nginx proxy_pass).
+      const upstreamPath = reqUrl.replace(/^\/model/, "") || "/";
+      const targetUrl = new URL(upstreamPath, API_PROXY_TARGET);
       const upstream = await fetch(targetUrl, {
         method: req.method,
         headers: { accept: "application/json" },

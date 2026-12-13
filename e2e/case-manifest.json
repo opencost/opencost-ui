@@ -4,6 +4,7 @@
   "playwrightVersion": "1.66.0",
   "playwrightImage": "mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe",
   "axePlaywrightVersion": "4.14.1",
+  "browserTestNodeRequirement": ">=22.12.0 (isolated browser-test runtime; .nvmrc and production builds remain Node 20)",
   "opencostApiPin": "ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e",
   "totalCases": 128,
   "statusSummary": {

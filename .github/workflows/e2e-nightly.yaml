@@ -20,6 +20,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Verify isolated browser-test Node runtime (>=22.12.0)
+        run: node e2e/scripts/check-browser-node.mjs
+
       - name: Install dependencies
         run: npm ci
 
@@ -48,11 +51,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install node
+      # Isolated browser-test runtime (>=22.12.0 for @axe-core/playwright@4.14.1);
+      # .nvmrc and production builds remain on Node 20.
+      - name: Install isolated browser-test Node runtime
         uses: actions/setup-node@v6
         with:
-          node-version-file: ".nvmrc"
+          node-version: "22"
           cache: "npm"
+
+      - name: Verify isolated browser-test Node runtime (>=22.12.0)
+        run: node e2e/scripts/check-browser-node.mjs
 
       - name: Install dependencies and Playwright Chromium
         run: |

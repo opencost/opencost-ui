@@ -4,12 +4,12 @@
   "playwrightVersion": "1.66.0",
   "playwrightImage": "mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe",
   "axePlaywrightVersion": "4.14.1",
-  "browserTestNodeRequirement": ">=22.12.0 (isolated browser-test runtime; .nvmrc and production builds remain Node 20)",
+  "browserTestNodeRequirement": ">=22.12.0 (isolated browser-test runtime; primary frontend/unit CI gates and .nvmrc remain Node 20)",
   "opencostApiPin": "ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e",
   "totalCases": 128,
   "statusSummary": {
-    "passing": 119,
-    "partial": 4,
+    "passing": 118,
+    "partial": 5,
     "unimplemented-product-gap": 2,
     "expected-failure": 2,
     "blocked-runner": 1
@@ -519,7 +519,9 @@
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "reports-e2e",
-      "status": "passing"
+      "status": "partial",
+      "unresolvedSubcases": ["Report detail More actions menu (Delete/Share from detail)"],
+      "note": "Save As Copy, Favorite persistence, and catalog Share/Delete are covered; report detail More actions menu subcase remains tracked as partial."
     },
     {
       "id": "RP-13",
@@ -745,7 +747,7 @@
     {
       "id": "AS-08",
       "spec": "e2e/assets.spec.ts",
-      "testTitle": "AS-01..07 (R04 & R05): Assets widget cards, tabs, all aggregate/window enums, and full CSV validation",
+      "testTitle": "AS-08: Assets widget handles HTTP 500 error and recovers on window change",
       "project": "ui-contract",
       "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
       "owner": "assets-e2e",

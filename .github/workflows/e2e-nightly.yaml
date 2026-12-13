@@ -52,7 +52,8 @@ jobs:
       - uses: actions/checkout@v7
 
       # Isolated browser-test runtime (>=22.12.0 for @axe-core/playwright@4.14.1);
-      # .nvmrc and production builds remain on Node 20.
+      # primary frontend/unit CI gates and .nvmrc remain on Node 20, while this
+      # isolated browser job builds and runs Playwright under Node 22.
       - name: Install isolated browser-test Node runtime
         uses: actions/setup-node@v6
         with:
@@ -76,18 +77,21 @@ jobs:
           SEED_DIR="${RUNNER_TEMP}/opencost-seed"
           TSDB_DIR="${RUNNER_TEMP}/prometheus-tsdb"
           mkdir -p "${SEED_DIR}" "${TSDB_DIR}"
+          chmod 0777 "${TSDB_DIR}"
           node e2e/stack/generate-seed.mjs "${SEED_DIR}"
 
           docker network create opencost-e2e-net
 
           # Seed completed-UTC-day TSDB blocks using pinned Prometheus promtool
-          docker run --rm --entrypoint /bin/promtool \
+          # with explicit unprivileged runner UID/GID so mounted TSDB stays writable (R21).
+          docker run --rm --user "$(id -u):$(id -g)" --entrypoint /bin/promtool \
             -v "${SEED_DIR}:/seed:ro" \
             -v "${TSDB_DIR}:/tsdb" \
             prom/prometheus:v2.55.1 \
             tsdb create-blocks-from openmetrics /seed/seed.openmetrics /tsdb
 
           docker run -d --name e2e-prometheus --network opencost-e2e-net \
+            --user "$(id -u):$(id -g)" \
             -v "${SEED_DIR}/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
             -v "${TSDB_DIR}:/prometheus" \
             -p 9090:9090 \
@@ -95,12 +99,19 @@ jobs:
             --config.file=/etc/prometheus/prometheus.yml \
             --storage.tsdb.path=/prometheus
 
+          PROM_READY=false
           for i in $(seq 1 30); do
             if curl -sf http://127.0.0.1:9090/-/ready >/dev/null; then
+              PROM_READY=true
               break
             fi
             sleep 1
           done
+          if [ "${PROM_READY}" != "true" ]; then
+            echo "::error::Disposable Prometheus failed readiness check after 30s"
+            docker logs e2e-prometheus || true
+            exit 1
+          fi
 
           EXTRA_ENV=()
           if [ "${{ matrix.stack_mode }}" = "integration-on" ]; then
@@ -118,13 +129,20 @@ jobs:
             "${EXTRA_ENV[@]}" \
             ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e
 
+          OPENCOST_READY=false
           for i in $(seq 1 60); do
             if curl -sf "http://127.0.0.1:9003/healthz" >/dev/null && \
                curl -sf "http://127.0.0.1:9003/allocation/compute?window=yesterday&aggregate=namespace&accumulate=true" >/dev/null; then
+              OPENCOST_READY=true
               break
             fi
             sleep 2
           done
+          if [ "${OPENCOST_READY}" != "true" ]; then
+            echo "::error::Pinned OpenCost container failed readiness check after 120s"
+            docker logs e2e-opencost || true
+            exit 1
+          fi
 
       - name: Run pinned OpenCost stack tests (${{ matrix.stack_mode }})
         env:

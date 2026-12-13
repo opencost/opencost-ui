@@ -22,6 +22,22 @@ function parseCurrencyText(text: string): number {
   return Number(match[0].replace(/[$,]/g, ""));
 }
 
+function sumAssetsEnvelope(data: unknown): number {
+  // /assets?accumulate=true returns an object map (or array of maps when unaccumulated)
+  const maps: Array<Record<string, { totalCost?: number }>> = Array.isArray(data)
+    ? (data as Array<Record<string, { totalCost?: number }>>)
+    : data && typeof data === "object"
+      ? [data as Record<string, { totalCost?: number }>]
+      : [];
+  let sum = 0;
+  for (const m of maps) {
+    for (const entry of Object.values(m ?? {})) {
+      sum += Number(entry?.totalCost) || 0;
+    }
+  }
+  return sum;
+}
+
 test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
   test.skip(
     !API_URL,
@@ -34,7 +50,7 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
     });
   });
 
-  test("E2E-06: Allocation report UI total reconciles with independent API read over completed UTC day", async ({
+  test("E2E-06: Allocation report Total header reconciles with independent API read over completed UTC day", async ({
     page,
     request,
   }) => {
@@ -51,12 +67,9 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
       (sum, entry) => sum + (Number(entry?.totalCost) || 0),
       0,
     );
+    // Seeded Prometheus TSDB must always produce non-zero Allocation cost
+    expect(apiTotal, "Seeded stack must produce non-zero Allocation cost").toBeGreaterThan(0);
 
-    if (STACK_MODE === "integration-on") {
-      expect(apiTotal, "Seeded stack must produce non-zero Allocation cost").toBeGreaterThan(0);
-    }
-
-    // Open Reports and run an Allocation report over the same completed UTC day ("Yesterday")
     await page.goto("/reports");
     await page.getByRole("button", { name: /Create Report/i }).click();
     const modal = page.locator(".cds--modal.is-visible");
@@ -64,17 +77,14 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
     await modal.getByRole("button", { name: "Create Report" }).click();
 
     await expect(page.locator("#report-window-preset")).toHaveValue("yesterday");
-    if (apiTotal > 0) {
-      const totalsRow = page.locator("tr", { hasText: "Totals" }).first();
-      await expect(totalsRow).toBeVisible({ timeout: 15_000 });
-      const uiTotal = parseCurrencyText(await totalsRow.innerText());
-      expect(Math.abs(uiTotal - apiTotal)).toBeLessThanOrEqual(0.05);
-    } else {
-      await expect(page.getByText(/No allocation data|Totals/i).first()).toBeVisible();
-    }
+    // ReportResultsView renders "Total: $XX.XX" in the result header
+    const totalBadge = page.getByText(/Total:\s*\$[\d,]+(?:\.\d+)?/i).first();
+    await expect(totalBadge).toBeVisible({ timeout: 15_000 });
+    const uiTotal = parseCurrencyText(await totalBadge.innerText());
+    expect(Math.abs(uiTotal - apiTotal)).toBeLessThanOrEqual(0.05);
   });
 
-  test("E2E-06: Infra Assets report UI reconciles with independent /assets API read", async ({
+  test("E2E-06: Infra Assets report Total header reconciles with independent /assets object envelope", async ({
     page,
     request,
   }) => {
@@ -84,11 +94,8 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
     );
     expect(apiResp.ok()).toBe(true);
     const body = await apiResp.json();
-    const assetsMap = (body.data?.[0] ?? {}) as Record<string, { totalCost?: number }>;
-    const apiTotal = Object.values(assetsMap).reduce(
-      (sum, entry) => sum + (Number(entry?.totalCost) || 0),
-      0,
-    );
+    const apiTotal = sumAssetsEnvelope(body.data);
+    expect(apiTotal, "Seeded stack must produce non-zero Infra Assets cost").toBeGreaterThan(0);
 
     await page.goto("/reports");
     await page.getByRole("button", { name: /Create Report/i }).click();
@@ -97,46 +104,34 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
     await modal.locator("select").first().selectOption("infraAssets");
     await modal.getByRole("button", { name: "Create Report" }).click();
 
-    if (apiTotal > 0) {
-      const totalsRow = page.locator("tr", { hasText: /Totals/i }).first();
-      await expect(totalsRow).toBeVisible({ timeout: 15_000 });
-      const uiTotal = parseCurrencyText(await totalsRow.innerText());
-      expect(Math.abs(uiTotal - apiTotal)).toBeLessThanOrEqual(0.05);
-    } else {
-      await expect(page.getByText(/No asset data|No data|Totals/i).first()).toBeVisible();
-    }
+    const totalBadge = page.getByText(/Total:\s*\$[\d,]+(?:\.\d+)?/i).first();
+    await expect(totalBadge).toBeVisible({ timeout: 15_000 });
+    const uiTotal = parseCurrencyText(await totalBadge.innerText());
+    expect(Math.abs(uiTotal - apiTotal)).toBeLessThanOrEqual(0.05);
   });
 
-  test("E2E-06: Cloud, External, and Inference reconcile populated totals or honest disabled states", async ({
+  test("E2E-06: Cloud, External, and Inference enforce mode-specific outcomes with matching windows", async ({
     page,
     request,
   }) => {
     const completedWindow = getYesterdayCompletedUtcWindow();
 
-    // Cloud Cost
+    // Cloud Cost: match the 7d default window of /dashboard/3
     const cloudResp = await request.get(
-      `${API_URL}/cloudCost?window=${encodeURIComponent(completedWindow)}&aggregate=provider&accumulate=day`,
+      `${API_URL}/cloudCost?window=7d&aggregate=provider&accumulate=day`,
     );
     await page.goto("/dashboard/3");
     await expect(page.getByRole("heading", { name: "Cloud Cost" })).toBeVisible();
-    if (cloudResp.ok()) {
+    if (STACK_MODE === "integration-off") {
+      expect([200, 404, 501]).toContain(cloudResp.status());
+      await expect(page.getByText(/No cloud cost data|Totals/i).first()).toBeVisible();
+    } else {
+      expect(cloudResp.ok()).toBe(true);
       const cloudJson = await cloudResp.json();
-      const sets = cloudJson?.data?.sets ?? [];
-      const cloudTotal = sets.reduce(
-        (acc: number, s: { cloudCosts?: Record<string, { amortizedNetCost?: { cost?: number } }> }) =>
-          acc +
-          Object.values(s.cloudCosts ?? {}).reduce(
-            (inner, item) => inner + (Number(item?.amortizedNetCost?.cost) || 0),
-            0,
-          ),
-        0,
-      );
-      if (cloudTotal > 0) {
-        await expect(page.locator("table").first()).toBeVisible();
-      }
+      expect(cloudJson).toHaveProperty("data");
     }
 
-    // External Cost report (404 when disabled, matched totalCost when enabled)
+    // External Cost: match completed UTC day ("yesterday") on External Cost report
     const extResp = await request.get(
       `${API_URL}/customCost/total?window=${encodeURIComponent(completedWindow)}&aggregate=domain&costType=blended`,
     );
@@ -147,29 +142,32 @@ test.describe("Pinned OpenCost API stack reconciliation (E2E-06)", () => {
     await modal.locator("select").first().selectOption("externalCost");
     await modal.getByRole("button", { name: "Create Report" }).click();
 
-    if (extResp.status() === 404) {
+    if (STACK_MODE === "integration-off") {
+      expect(extResp.status()).toBe(404);
       await expect(page.getByText(/404|not found/i).first()).toBeVisible();
-    } else if (extResp.ok()) {
+    } else {
+      expect(extResp.ok()).toBe(true);
       const extJson = await extResp.json();
       const apiTotal = Number(extJson?.data?.totalCost ?? 0);
-      if (apiTotal > 0) {
-        const pageText = await page.locator("main").innerText();
-        const uiTotal = parseCurrencyText(pageText);
-        expect(Math.abs(uiTotal - apiTotal)).toBeLessThanOrEqual(0.05);
-      }
+      const totalBadge = page.getByText(/Total:\s*\$[\d,]+(?:\.\d+)?/i).first();
+      await expect(totalBadge).toBeVisible({ timeout: 15_000 });
+      const uiTotal = parseCurrencyText(await totalBadge.innerText());
+      expect(Math.abs(uiTotal - apiTotal)).toBeLessThanOrEqual(0.05);
     }
 
-    // AI Inference Costs dashboard (501 when disabled, model reconciliation when enabled)
+    // AI Inference Costs: match 7d default window of /dashboard/5
     const infResp = await request.get(
       `${API_URL}/inferenceCost/total?window=7d&aggregate=model_name&costBasis=allocation`,
     );
     await page.goto("/dashboard/5");
     await expect(page.getByRole("heading", { name: "AI Inference Costs" })).toBeVisible();
-    if (infResp.status() === 501) {
+    if (STACK_MODE === "integration-off") {
+      expect(infResp.status()).toBe(501);
       await expect(
         page.getByText("Inference cost tracking is not enabled on this OpenCost instance.").first(),
       ).toBeVisible();
-    } else if (infResp.ok()) {
+    } else {
+      expect(infResp.ok()).toBe(true);
       const infJson = await infResp.json();
       const models = Object.keys(infJson?.data?.inferenceCosts ?? {});
       for (const model of models.slice(0, 3)) {

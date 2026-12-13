@@ -2,9 +2,9 @@
 
 ## Isolated Browser-Test Runtime
 
-Production builds and `.nvmrc` remain on **Node 20**.
+The primary frontend build and unit-test CI gates and `.nvmrc` remain on **Node 20**.
 
-Because `@axe-core/playwright@4.14.1` declares `engines.node >= 22.12.0` while `@playwright/test@1.66.0` and `@axe-core/playwright@4.14.1` are kept at their pinned versions, Playwright browser-test suites run in an isolated **Node >= 22.12.0** runtime (locally via a Node >= 22.12.0 toolchain or in CI via the pinned `mcr.microsoft.com/playwright:v1.66.0-noble` container / `node-version: "22"`).
+Because `@axe-core/playwright@4.14.1` declares `engines.node >= 22.12.0` while `@playwright/test@1.66.0` and `@axe-core/playwright@4.14.1` are kept at their pinned versions, isolated browser-test jobs (including the local SPA build inside browser-test CI jobs) run on **Node >= 22.12.0** (locally via a Node >= 22.12.0 toolchain or in CI via the pinned `mcr.microsoft.com/playwright:v1.66.0-noble` container / `node-version: "22"`).
 
 Every `npm run test:e2e*` script runs `node e2e/scripts/check-browser-node.mjs` before launching Playwright to verify the runtime version and fail fast if invoked under Node 20.
 

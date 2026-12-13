@@ -22,7 +22,7 @@ if (!meetsMinimum(current)) {
     [
       `Browser test runtime check failed: Node v${process.versions.node} does not satisfy`,
       `@axe-core/playwright@4.14.1's declared engine requirement (Node >=${MIN_MAJOR}.${MIN_MINOR}.${MIN_PATCH}).`,
-      "Production builds and .nvmrc remain on Node 20; run Playwright suites in an isolated",
+      "Primary frontend/unit CI gates and .nvmrc remain on Node 20; run Playwright browser-test suites (and their local browser-job SPA builds) in an isolated",
       "Node >=22.12.0 runtime (or the pinned mcr.microsoft.com/playwright:v1.66.0-noble container).",
     ].join(" "),
   );

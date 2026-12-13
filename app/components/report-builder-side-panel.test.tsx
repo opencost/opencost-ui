@@ -70,11 +70,34 @@ describe("ReportBuilderSidePanel", () => {
       />,
     );
 
-    // Add Measure picks first unused option (cpuCost)
+    // Toggle Auto Run and select preset window + Allocation granularity + measure + filter property/value
+    const autoRunBox = screen.getByLabelText("Auto Run") as HTMLInputElement;
+    expect(autoRunBox.checked).toBe(false);
+    fireEvent.click(autoRunBox);
+    expect(autoRunBox.checked).toBe(true);
+
+    const windowPreset = document.querySelector<HTMLSelectElement>("#report-window-preset")!;
+    fireEvent.change(windowPreset, { target: { value: "today" } });
+    expect(latest.query.window).toMatch(/^\d{4}-\d{2}-\d{2}T00:00:00Z,\d{4}-\d{2}-\d{2}T23:59:59Z$/);
+
+    const allocGran = document.querySelector<HTMLSelectElement>("#report-granularity")!;
+    fireEvent.change(allocGran, { target: { value: "week" } });
+    expect(latest.query).toMatchObject({ layer: "allocation", accumulate: "week" });
+
+    // Add Measure picks first unused option (cpuCost), then change it to ramCost
     fireEvent.click(screen.getByRole("button", { name: /\+ Add Measure/i }));
     expect(latest.query.layer).toBe("allocation");
     if (latest.query.layer === "allocation") {
       expect(latest.query.measures).toEqual(["totalCost", "cpuCost"]);
+    }
+    const measureSelects = screen
+      .getAllByRole("combobox")
+      .filter((el) =>
+        Array.from((el as HTMLSelectElement).options ?? []).some((o) => o.value === "ramCost"),
+      );
+    fireEvent.change(measureSelects[1], { target: { value: "ramCost" } });
+    if (latest.query.layer === "allocation") {
+      expect(latest.query.measures).toEqual(["totalCost", "ramCost"]);
     }
 
     // Add Grouping picks first unused option (cluster)
@@ -83,9 +106,18 @@ describe("ReportBuilderSidePanel", () => {
       expect(latest.query.groupings).toEqual(["namespace", "cluster"]);
     }
 
-    // Add Filter Group defaults to cluster with empty value
+    // Add Filter Group defaults to cluster with empty value, then update property & value
     fireEvent.click(screen.getByRole("button", { name: /\+ Add Filter Group/i }));
     expect(latest.query.filters).toEqual([{ property: "cluster", value: "" }]);
+    const filterPropSelect = screen
+      .getAllByRole("combobox")
+      .find((el) => (el as HTMLSelectElement).value === "cluster")!;
+    fireEvent.change(filterPropSelect, { target: { value: "namespace" } });
+    expect(latest.query.filters).toEqual([{ property: "namespace", value: "" }]);
+    const valInput = screen.getByPlaceholderText("Value");
+    fireEvent.change(valInput, { target: { value: "prod" } });
+    fireEvent.blur(valInput);
+    expect(latest.query.filters).toEqual([{ property: "namespace", value: "prod" }]);
 
     // Remove second measure, second grouping, and filter
     fireEvent.click(screen.getByRole("button", { name: "Remove measure 2" }));
@@ -163,15 +195,18 @@ describe("ReportBuilderSidePanel", () => {
         }}
       />,
     );
-    const metricSelect = screen
-      .getAllByRole("combobox")
-      .find((el) =>
-        Array.from((el as HTMLSelectElement).options ?? []).some(
-          (o) => o.value === "ListCost",
-        ),
-      )!;
+    const metricSelect = document.querySelector<HTMLSelectElement>("#report-cloud-metric")!;
     fireEvent.change(metricSelect, { target: { value: "ListCost" } });
-    expect(latest.query).toMatchObject({ layer: "cloudCost", costMetric: "ListCost" });
+    const cloudGrouping = document.querySelector<HTMLSelectElement>("#report-cloud-grouping")!;
+    fireEvent.change(cloudGrouping, { target: { value: "service" } });
+    const cloudGran = document.querySelector<HTMLSelectElement>("#report-granularity")!;
+    fireEvent.change(cloudGran, { target: { value: "month" } });
+    expect(latest.query).toMatchObject({
+      layer: "cloudCost",
+      costMetric: "ListCost",
+      aggregateBy: "service",
+      accumulate: "month",
+    });
     unmount();
 
     let assetLatest = makeReport("infraAssets");
@@ -185,8 +220,14 @@ describe("ReportBuilderSidePanel", () => {
     );
     expect(screen.getByText("Assets Settings")).toBeInTheDocument();
     expect(screen.getByText(/Granularity is automatic/i)).toBeInTheDocument();
+    const assetGrouping = document.querySelector<HTMLSelectElement>("#report-assets-grouping")!;
+    fireEvent.change(assetGrouping, { target: { value: "cluster" } });
     fireEvent.click(screen.getByLabelText("Include idle costs"));
-    expect(assetLatest.query).toMatchObject({ layer: "infraAssets", includeIdle: false });
+    expect(assetLatest.query).toMatchObject({
+      layer: "infraAssets",
+      aggregateBy: "cluster",
+      includeIdle: false,
+    });
     u2();
 
     let extLatest = makeReport("externalCost");
@@ -201,32 +242,21 @@ describe("ReportBuilderSidePanel", () => {
     );
     expect(screen.getByText("External Cost Settings")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Running..." })).toBeDisabled();
-    const costTypeSelect = screen
-      .getAllByRole("combobox")
-      .find((el) =>
-        Array.from((el as HTMLSelectElement).options ?? []).some(
-          (o) => o.value === "billed",
-        ),
-      )!;
-    fireEvent.change(costTypeSelect, { target: { value: "billed" } });
-    const sortBySelect = screen
-      .getAllByRole("combobox")
-      .find((el) =>
-        Array.from((el as HTMLSelectElement).options ?? []).some(
-          (o) => o.value === "aggregate",
-        ),
-      )!;
-    fireEvent.change(sortBySelect, { target: { value: "aggregate" } });
-    const sortDirSelect = screen
-      .getAllByRole("combobox")
-      .find((el) =>
-        Array.from((el as HTMLSelectElement).options ?? []).some(
-          (o) => o.value === "asc",
-        ),
-      )!;
-    fireEvent.change(sortDirSelect, { target: { value: "asc" } });
+    fireEvent.change(document.querySelector<HTMLSelectElement>("#report-external-grouping")!, {
+      target: { value: "domain" },
+    });
+    fireEvent.change(document.querySelector<HTMLSelectElement>("#report-external-cost-type")!, {
+      target: { value: "billed" },
+    });
+    fireEvent.change(document.querySelector<HTMLSelectElement>("#report-external-sort-by")!, {
+      target: { value: "aggregate" },
+    });
+    fireEvent.change(document.querySelector<HTMLSelectElement>("#report-external-sort-direction")!, {
+      target: { value: "asc" },
+    });
     expect(extLatest.query).toMatchObject({
       layer: "externalCost",
+      aggregateBy: "domain",
       costType: "billed",
       sortBy: "aggregate",
       sortDirection: "asc",

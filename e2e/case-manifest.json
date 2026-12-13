@@ -1,0 +1,1042 @@
+{
+  "schemaVersion": 1,
+  "uiCommitBase": "6f832194a6d6d360ae9e41981c907c3fa3ec6a47",
+  "playwrightVersion": "1.66.0",
+  "playwrightImage": "mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe",
+  "axePlaywrightVersion": "4.14.1",
+  "opencostApiPin": "ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e",
+  "totalCases": 128,
+  "cases": [
+    {
+      "id": "SH-01",
+      "spec": "e2e/shell.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "SH-02",
+      "spec": "e2e/shell.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "SH-03",
+      "spec": "e2e/shell.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "SH-04",
+      "spec": "e2e/shell.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "SH-05",
+      "spec": "e2e/shell.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "SH-06",
+      "spec": "e2e/shell.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "SH-07",
+      "spec": "e2e/shell.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "SH-08",
+      "spec": "e2e/shell.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "SH-09",
+      "spec": "e2e/accessibility.spec.ts",
+      "project": "accessibility",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "shell-e2e",
+      "status": "regression-tracked",
+      "note": "Known pre-existing ARIA/select-label gaps tracked without altering product UX."
+    },
+    {
+      "id": "DB-01",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-02",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-03",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-04",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-05",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-06",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-07",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-08",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-09",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-10",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-11",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-12",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-13",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-14",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-15",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-16",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "DB-17",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "regression-tracked",
+      "note": "Known product gaps (detail delete wiring, default deletion policy, keyboard tile handlers) tracked per test-plan."
+    },
+    {
+      "id": "DB-18",
+      "spec": "e2e/dashboards.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "dashboards-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-01",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-02",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-03",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-04",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-05",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-06",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-07",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-08",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-09",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-10",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-11",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AW-12",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-widgets-e2e",
+      "status": "expected-failure",
+      "note": "Reproduced in Chromium via test.fail(): late cancelled allocation request clears newer table results; combined chart ComboBox also clears drilldown chips."
+    },
+    {
+      "id": "CH-01",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "charts-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CH-02",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "charts-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CH-03",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "charts-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CH-04",
+      "spec": "e2e/allocation-widgets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "charts-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-01",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-02",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-03",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-04",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-05",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-06",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-07",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-08",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-09",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-10",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-11",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-12",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-13",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-14",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-15",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-16",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-17",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-18",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "RP-19",
+      "spec": "e2e/reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "reports-e2e",
+      "status": "regression-tracked",
+      "note": "Known report edge cases (empty catalog reseed, favorite draft reset, request races) tracked per test-plan."
+    },
+    {
+      "id": "AL-01",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-02",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-03",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-04",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-05",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-06",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-07",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-08",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-09",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AL-10",
+      "spec": "e2e/allocation-reports.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "allocation-reports-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-01",
+      "spec": "e2e/assets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-02",
+      "spec": "e2e/assets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-03",
+      "spec": "e2e/assets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-04",
+      "spec": "e2e/assets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-05",
+      "spec": "e2e/assets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-06",
+      "spec": "e2e/assets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-07",
+      "spec": "e2e/assets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-08",
+      "spec": "e2e/assets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-09",
+      "spec": "e2e/assets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-10",
+      "spec": "e2e/assets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-11",
+      "spec": "e2e/assets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-12",
+      "spec": "e2e/assets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-13",
+      "spec": "e2e/assets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "AS-14",
+      "spec": "e2e/assets.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "assets-e2e",
+      "status": "regression-tracked",
+      "note": "Known assets gaps (cost*0.5 carbon estimate, raw CSV escaping) tracked per test-plan; overlaps open PR #328."
+    },
+    {
+      "id": "CL-01",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-02",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-03",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-04",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-05",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-06",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-07",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-08",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-09",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-10",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-11",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-12",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-13",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-14",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-15",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CL-16",
+      "spec": "e2e/cloud-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "cloud-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-01",
+      "spec": "e2e/external-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-02",
+      "spec": "e2e/external-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-03",
+      "spec": "e2e/external-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-04",
+      "spec": "e2e/external-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-05",
+      "spec": "e2e/external-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-06",
+      "spec": "e2e/external-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-07",
+      "spec": "e2e/external-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "CC-08",
+      "spec": "e2e/external-cost.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "external-cost-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "IN-01",
+      "spec": "e2e/inference.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "inference-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "IN-02",
+      "spec": "e2e/inference.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "inference-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "IN-03",
+      "spec": "e2e/inference.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "inference-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "IN-04",
+      "spec": "e2e/inference.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "inference-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "IN-05",
+      "spec": "e2e/inference.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "inference-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "IN-06",
+      "spec": "e2e/inference.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "inference-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "ST-01",
+      "spec": "e2e/settings.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "settings-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "ST-02",
+      "spec": "e2e/settings.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "settings-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "ST-03",
+      "spec": "e2e/settings.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "settings-e2e",
+      "status": "regression-tracked",
+      "note": "Known hard-reload currency hydration regression documented in test-plan."
+    },
+    {
+      "id": "ST-04",
+      "spec": "e2e/settings.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "settings-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "ST-05",
+      "spec": "e2e/settings.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "settings-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "ST-06",
+      "spec": "e2e/settings.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "settings-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "E2E-01",
+      "spec": "e2e/journeys.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "journeys-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "E2E-02",
+      "spec": "e2e/journeys.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "journeys-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "E2E-03",
+      "spec": "e2e/journeys.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "journeys-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "E2E-04",
+      "spec": "e2e/journeys.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "journeys-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "E2E-05",
+      "spec": "e2e/journeys.spec.ts",
+      "project": "ui-contract",
+      "fixtureProvenance": "e2e/helpers/api-fixtures.ts (worked fixtures & OpenCost API schema)",
+      "owner": "journeys-e2e",
+      "status": "passing"
+    },
+    {
+      "id": "E2E-06",
+      "spec": "e2e/stack.spec.ts",
+      "project": "stack",
+      "fixtureProvenance": "ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e",
+      "owner": "journeys-e2e",
+      "status": "blocked-runner",
+      "note": "Pinned OpenCost API 1.121.5@sha256:29e7becb... implemented; local Docker daemon denied on ccnet-omarchy; runs on GitHub-hosted runner in e2e-nightly.yaml."
+    }
+  ]
+}

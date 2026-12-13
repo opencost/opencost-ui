@@ -1,0 +1,79 @@
+name: E2E Nightly & Stack
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-matrix:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production UI
+        run: npm run build
+
+      - name: Run Firefox and WebKit representative journeys
+        run: npx playwright test --project=firefox --project=webkit
+
+      - name: Upload cross-browser diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-browser-matrix-diagnostics
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  stack-reconciliation:
+    runs-on: ubuntu-latest
+    services:
+      opencost:
+        image: ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e
+        ports:
+          - 9003:9003
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - name: Install dependencies and Playwright Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Build production UI
+        run: npm run build
+
+      - name: Run pinned OpenCost stack tests
+        env:
+          OPENCOST_API_URL: http://127.0.0.1:9003
+        run: npm run test:e2e:stack
+
+      - name: Upload stack diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-stack-diagnostics
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

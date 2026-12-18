@@ -93,11 +93,11 @@ const CloudCosts = () => {
       } else {
         if (resp.message && resp.message.indexOf("boundary error") >= 0) {
           let match = resp.message.match(/(ETL is \d+\.\d+% complete)/);
-          let secondary = "Try again after ETL build is complete";
+          let secondary = "Try again once processing finishes.";
           if (match && match.length > 0)
             secondary = `${match[1]}. ${secondary}`;
           setErrors([
-            { primary: "Data unavailable while ETL is building", secondary },
+            { primary: "Cost data isn't ready yet", secondary },
           ]);
         }
         setCloudCostData([]);
@@ -106,18 +106,18 @@ const CloudCosts = () => {
       if (err.message.indexOf("404") === 0) {
         setErrors([
           {
-            primary: "Failed to load report data",
+            primary: "Couldn't load report data",
             secondary:
-              "Please update OpenCost to the latest version, and open an Issue if problems persist.",
+              "Update OpenCost to the latest version. If the problem continues, open an issue on GitHub.",
           },
         ]);
       } else {
         setErrors([
           {
-            primary: "Failed to load report data",
+            primary: "Couldn't load report data",
             secondary:
               err.message ||
-              "Please open an Issue with OpenCost if problems persist.",
+              "If the problem continues, open an issue on GitHub.",
           },
         ]);
       }
@@ -184,15 +184,15 @@ const CloudCosts = () => {
 
   const enabledWarnings = [
     {
-      primary: "There are no Cloud Cost integrations currently configured.",
+      primary: "No cloud cost integrations are set up.",
       secondary: (
         <>
-          Learn more about setting up Cloud Costs{" "}
+          Learn how to set up cloud costs in the{" "}
           <Link
             href={"https://www.opencost.io/docs/configuration/#cloud-costs"}
             target="_blank"
           >
-            here
+            OpenCost docs
           </Link>
         </>
       ),

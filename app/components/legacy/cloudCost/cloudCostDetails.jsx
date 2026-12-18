@@ -63,13 +63,13 @@ const CloudCostDetails = ({
       } else {
         if (resp.message && resp.message.indexOf("boundary error") >= 0) {
           let match = resp.message.match(/(ETL is \d+\.\d+% complete)/);
-          let secondary = "Try again after ETL build is complete";
+          let secondary = "Try again once processing finishes.";
           if (match && match.length > 0) {
             secondary = `${match[1]}. ${secondary}`;
           }
           setErrors([
             {
-              primary: "Data unavailable while ETL is building",
+              primary: "Cost data isn't ready yet",
               secondary: secondary,
             },
           ]);
@@ -81,19 +81,19 @@ const CloudCostDetails = ({
       if (err.response?.status === 404 || err.message?.includes("404")) {
         setErrors([
           {
-            primary: "Failed to load report data",
+            primary: "Couldn't load report data",
             secondary:
-              "Please update OpenCost to the latest version, then open an Issue on GitHub if problems persist.",
+              "Update OpenCost to the latest version. If the problem continues, open an issue on GitHub.",
           },
         ]);
       } else {
-        let secondary = "Please open an Issue on GitHub if problems persist.";
+        let secondary = "If the problem continues, open an issue on GitHub.";
         if (err.message?.length > 0) {
           secondary = err.message;
         }
         setErrors([
           {
-            primary: "Failed to load report data",
+            primary: "Couldn't load report data",
             secondary: secondary,
           },
         ]);

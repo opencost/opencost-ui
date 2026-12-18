@@ -53,7 +53,7 @@ export default function ReportBuilderPage() {
       const next = await runReport(reportWithCurrency);
       setResult(next);
     } catch (error: any) {
-      setRunError(error?.message || "Unable to run report.");
+      setRunError(error?.message || "Couldn't run the report.");
       setResult(null);
     } finally {
       setRunning(false);
@@ -74,7 +74,7 @@ export default function ReportBuilderPage() {
         <main className="p-[4rem_2rem] text-center">
           <h2 className="mb-4 text-2xl font-semibold">Report not found</h2>
           <p className="mb-6" style={{ color: "var(--cds-text-secondary)" }}>
-            The report you are looking for does not exist.
+            It may have been deleted or saved in a different browser.
           </p>
           <Button onClick={() => navigate("/reports")}>Back to Reports</Button>
         </main>
@@ -127,7 +127,7 @@ export default function ReportBuilderPage() {
 
   const handleExport = () => {
     if (!result) {
-      pushFeedback("Run report before exporting.");
+      pushFeedback("Run the report first, then export.");
       return;
     }
 
@@ -141,7 +141,7 @@ export default function ReportBuilderPage() {
             : result.assets.map((asset) => ({ name: asset.name, value: asset.totalCost }));
 
     if (rowsForCsv.length === 0) {
-      pushFeedback("Run report before exporting.");
+      pushFeedback("No rows to export.");
       return;
     }
 

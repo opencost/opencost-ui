@@ -27,7 +27,7 @@ export default function ReportListTable({
   if (reports.length === 0) {
     const message =
       totalReportCount === 0
-        ? "You do not have any reports yet. Create a report to get started."
+        ? "No reports yet. Create one to get started."
         : "No reports match the selected search and filters.";
     return (
       <div

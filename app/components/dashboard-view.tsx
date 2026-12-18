@@ -238,7 +238,7 @@ export default function DashboardView({
                     : "var(--cds-support-error)",
               }}
             >
-              {shareToast === "copied" ? "Link copied!" : "Copy failed"}
+              {shareToast === "copied" ? "Link copied!" : "Couldn't copy link"}
             </span>
           )}
           <button

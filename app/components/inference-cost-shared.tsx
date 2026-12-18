@@ -30,7 +30,7 @@ export function inferenceErrorMessage(e: unknown): string {
   if (status === 501) return "Inference cost tracking is not enabled on this OpenCost instance.";
   if (status === 504)
     return "Timed out waiting for inference costs. Try a shorter window, or raise the UI proxy's INFERENCE_PROXY_READ_TIMEOUT.";
-  return "Failed to load inference costs.";
+  return "Couldn't load inference costs.";
 }
 
 /** Window + aggregate selects, rendered inside each widget's filter grid. */

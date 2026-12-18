@@ -283,9 +283,6 @@ export default function DashboardBuilder({
               <SelectItem value="3" text="3 columns (¾ width)" />
               <SelectItem value="4" text="4 columns (full width)" />
             </Select>
-            <p className="text-xs text-[var(--cds-text-helper)] mt-1">
-              How much horizontal space should this widget occupy?
-            </p>
           </div>
         </div>
       </Modal>

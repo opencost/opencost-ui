@@ -212,7 +212,7 @@ describe("InferenceCostWidget", () => {
   it("shows a generic message for other failures", async () => {
     fetchTimeseries.mockRejectedValueOnce(new Error("network"));
     render(<InferenceCostWidget />);
-    expect(await screen.findByText("Failed to load inference costs.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load inference costs.")).toBeInTheDocument();
   });
 
   it("ignores a response that lands after unmount", async () => {

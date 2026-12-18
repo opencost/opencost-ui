@@ -87,7 +87,7 @@ export default function ReportFilterValueInput({
         .catch((err: unknown) => {
           if (!active) return;
           setSuggestions([]);
-          setError(err instanceof Error ? err.message : "Unable to load suggestions.");
+          setError(err instanceof Error ? err.message : "Couldn't load suggestions.");
         })
         .finally(() => {
           if (active) setLoading(false);

@@ -236,7 +236,7 @@ describe("InferenceIdleWidget", () => {
 
     fetchTotal.mockResolvedValueOnce(allocation).mockRejectedValueOnce(new Error("dropped"));
     render(<InferenceIdleWidget />);
-    expect(await screen.findByText("Failed to load inference costs.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load inference costs.")).toBeInTheDocument();
   });
 
   it("ignores responses that land after unmount", async () => {

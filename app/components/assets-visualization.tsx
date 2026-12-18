@@ -75,14 +75,14 @@ export default function AssetsVisualization() {
           setAssets(fetched);
           if (fetched.length === 0) {
             setError(
-              "No assets returned for this window — check OpenCost API connection and filters.",
+              "No assets match your filters.",
             );
           }
         }
       } catch {
         if (!cancelled) {
           setAssets([]);
-          setError("Could not load assets — check OpenCost API connection.");
+          setError("Couldn't load assets. Check the connection to the OpenCost API.");
         }
       } finally {
         if (!cancelled) setIsLoading(false);

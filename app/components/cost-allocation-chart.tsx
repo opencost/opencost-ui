@@ -19,6 +19,10 @@ import {
 import { useAllocationFilters } from "./allocation-filters-context";
 import { reportAccumulateLabel } from "~/types/report";
 import { primary, greyscale, browns } from "~/constants/colors";
+// One shared empty list, so the fetch effect, which depends on the filters,
+// does not see a new array on every render and refetch in a loop.
+const NO_DRILLDOWN_FILTERS: { property: string; value: string }[] = [];
+
 interface ChartPoint {
   group: string;
   key: string;
@@ -208,8 +212,8 @@ export default function CostAllocationChart({
     includeUnallocatedProp ?? sharedFilters.includeUnallocated;
   const currency = currencyProp ?? defaultCurrency;
   const drilldownFilters = useSharedFilters
-    ? (sharedFilters.drilldownFilters ?? [])
-    : [];
+    ? (sharedFilters.drilldownFilters ?? NO_DRILLDOWN_FILTERS)
+    : NO_DRILLDOWN_FILTERS;
 
   const [rawData, setRawData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);

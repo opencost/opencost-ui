@@ -70,10 +70,10 @@ const ExternalCosts = () => {
       console.log(err);
       setErrors([
         {
-          primary: "Couldn't load report data",
+          primary: "Failed to load report data",
           secondary:
             err.message ||
-            "If the problem continues, open an issue on GitHub.",
+            "Please open an Issue with OpenCost if problems persist.",
         },
       ]);
       setExternalCostData([]);
@@ -96,10 +96,10 @@ const ExternalCosts = () => {
       console.log(err);
       setErrors([
         {
-          primary: "Couldn't load report data",
+          primary: "Failed to load report data",
           secondary:
             err.message ||
-            "If the problem continues, open an issue on GitHub.",
+            "Please open an Issue with OpenCost if problems persist.",
         },
       ]);
       setExternalCostTableData([]);

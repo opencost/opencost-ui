@@ -48,7 +48,7 @@ function WidgetRenderer({
         <WidgetCard>
           <CostAllocationChart
             title={widget.title}
-            description="Cost breakdown by cluster, namespace, pod, or other dimension"
+            description="Cost breakdown by cluster, namespace, pod, or other dimensions"
             useSharedFilters={useSharedAllocationFilters}
           />
         </WidgetCard>
@@ -86,7 +86,7 @@ function WidgetRenderer({
         <WidgetCard>
           <CostAllocationTable
             title={widget.title}
-            description="Cost allocation breakdown by cluster, namespace, pod, or other dimension"
+            description="Cost allocation breakdown by cluster, namespace, pod, or other dimensions"
             useSharedFilters={useSharedAllocationFilters}
           />
         </WidgetCard>
@@ -238,7 +238,7 @@ export default function DashboardView({
                     : "var(--cds-support-error)",
               }}
             >
-              {shareToast === "copied" ? "Link copied!" : "Couldn't copy link"}
+              {shareToast === "copied" ? "Link copied!" : "Copy failed"}
             </span>
           )}
           <button

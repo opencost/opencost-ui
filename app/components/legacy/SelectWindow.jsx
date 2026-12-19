@@ -128,11 +128,11 @@ const SelectWindow = ({ windowOptions, window, setWindow }) => {
               label="Start Date"
               value={startDate}
               maxDate={new Date()}
-              maxDateMessage="Choose today or an earlier date."
+              maxDateMessage="Date should not be after today."
               onChange={handleStartDateChange}
               onError={(error, value) => {
                 if (error === "maxDate") {
-                  setStartDateHelperText("Choose today or an earlier date.");
+                  setStartDateHelperText("Date should not be after today.");
                 }
               }}
               KeyboardButtonProps={{
@@ -155,11 +155,11 @@ const SelectWindow = ({ windowOptions, window, setWindow }) => {
               label="End Date"
               value={endDate}
               maxDate={new Date()}
-              maxDateMessage="Choose today or an earlier date."
+              maxDateMessage="Date should not be after today."
               onChange={handleEndDateChange}
               onError={(error, value) => {
                 if (error === "maxDate") {
-                  setEndDateHelperText("Choose today or an earlier date.");
+                  setEndDateHelperText("Date should not be after today.");
                 }
               }}
               KeyboardButtonProps={{

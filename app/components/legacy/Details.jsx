@@ -148,7 +148,7 @@ const Details = ({
       );
       setErrors([
         {
-          primary: "Couldn't load details",
+          primary: "Error fetching details",
           secondary: `Tried fetching details for: ${namespace}, ${controllerKind}, ${controller}, ${pod}`,
         },
       ]);

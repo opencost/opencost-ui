@@ -23,7 +23,7 @@ const WIDGET_TYPES = [
     value: "cost-allocation-chart",
     label: "Cost Allocation",
     description:
-      "Cost breakdown by cluster, namespace, pod, or other dimension",
+      "Cost breakdown by cluster, namespace, pod, or other dimensions",
   },
   // { value: "external-services-chart", label: "External Services Costs", description: "Third-party service costs" },
   {
@@ -283,6 +283,9 @@ export default function DashboardBuilder({
               <SelectItem value="3" text="3 columns (¾ width)" />
               <SelectItem value="4" text="4 columns (full width)" />
             </Select>
+            <p className="text-xs text-[var(--cds-text-helper)] mt-1">
+              How much horizontal space should this widget occupy?
+            </p>
           </div>
         </div>
       </Modal>

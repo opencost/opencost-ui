@@ -49,11 +49,11 @@ describe("inference-cost-shared", () => {
       /^Timed out .* shorter window/,
     );
     expect(inferenceErrorMessage({ isAxiosError: true, response: { status: 502 } })).toBe(
-      "Couldn't load inference costs.",
+      "Failed to load inference costs.",
     );
-    expect(inferenceErrorMessage({ isAxiosError: true })).toBe("Couldn't load inference costs.");
-    expect(inferenceErrorMessage(new Error("x"))).toBe("Couldn't load inference costs.");
-    expect(inferenceErrorMessage(undefined)).toBe("Couldn't load inference costs.");
+    expect(inferenceErrorMessage({ isAxiosError: true })).toBe("Failed to load inference costs.");
+    expect(inferenceErrorMessage(new Error("x"))).toBe("Failed to load inference costs.");
+    expect(inferenceErrorMessage(undefined)).toBe("Failed to load inference costs.");
   });
 
   it("formatTokens uses compact notation", () => {

@@ -201,7 +201,7 @@ export default function DashboardList() {
       setShareFeedback(`Share link copied for "${dashboard.name}".`);
       window.setTimeout(() => setShareFeedback(""), 2600);
     } catch {
-      setShareFeedback("Couldn't copy the share link.");
+      setShareFeedback("Unable to copy automatically. Please copy from browser URL bar.");
       navigate(`/dashboards?share=${encoded}`);
     }
   };

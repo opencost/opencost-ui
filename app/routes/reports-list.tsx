@@ -171,7 +171,7 @@ export default function ReportsListPage() {
       setShareFeedback(`Share link copied for "${report.name}".`);
       window.setTimeout(() => setShareFeedback(""), 2600);
     } catch {
-      setShareFeedback("Couldn't copy the share link.");
+      setShareFeedback("Unable to copy automatically. Please copy from browser URL bar.");
       navigate(`/reports?share=${encoded}`);
     }
   };

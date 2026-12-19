@@ -169,8 +169,8 @@ export default function ExternalServicesChartWidget({
                 />
               ) : (
                 <div className="h-[400px] flex items-center justify-center text-[var(--cds-text-placeholder)]">
-                  No external costs to show. Set up an integration to get
-                  started.
+                  No external cost data available. Configure external cost
+                  integrations to see data here.
                 </div>
               )}
             </div>
@@ -181,7 +181,7 @@ export default function ExternalServicesChartWidget({
                 <p className="text-[var(--cds-text-placeholder)]">Loading…</p>
               ) : tableData.length === 0 ? (
                 <p className="text-[var(--cds-text-placeholder)]">
-                  No external costs to show.
+                  No external cost data available.
                 </p>
               ) : (
                 <DataTable rows={tableData} headers={headers}>

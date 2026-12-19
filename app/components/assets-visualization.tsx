@@ -75,7 +75,7 @@ export default function AssetsVisualization() {
           setAssets(fetched);
           if (fetched.length === 0) {
             setError(
-              "No assets returned for this window — check OpenCost API connection and filters.",
+              "No assets found in this window — check your filters.",
             );
           }
         }
@@ -338,7 +338,7 @@ export default function AssetsVisualization() {
           <div className="metric-label">Total Assets</div>
           <div className="metric-value">{assets.length}</div>
           <p className="metric-change text-[var(--cds-text-secondary)]">
-            {typeData.length} types
+            {typeData.length} {typeData.length === 1 ? "type" : "types"}
           </p>
         </div>
         <div className="metric-card">

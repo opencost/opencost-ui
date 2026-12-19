@@ -87,7 +87,7 @@ export interface CostAllocationTableProps {
 
 export default function CostAllocationTable({
   title = "Allocation Breakdown",
-  description = "Cost allocation breakdown by cluster, namespace, pod, or other dimension",
+  description = "Cost allocation breakdown by cluster, namespace, pod, or other dimensions",
   window: windowProp,
   aggregateBy: globalAggregateByProp,
   accumulate: accumulateProp,

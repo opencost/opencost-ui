@@ -23,7 +23,7 @@ const WIDGET_TYPES = [
     value: "cost-allocation-chart",
     label: "Cost Allocation",
     description:
-      "Cost breakdown by cluster, namespace, pod, or other dimension",
+      "Cost breakdown by cluster, namespace, pod, or other dimensions",
   },
   // { value: "external-services-chart", label: "External Services Costs", description: "Third-party service costs" },
   {

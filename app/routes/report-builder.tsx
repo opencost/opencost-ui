@@ -141,7 +141,7 @@ export default function ReportBuilderPage() {
             : result.assets.map((asset) => ({ name: asset.name, value: asset.totalCost }));
 
     if (rowsForCsv.length === 0) {
-      pushFeedback("Run report before exporting.");
+      pushFeedback("No rows to export.");
       return;
     }
 

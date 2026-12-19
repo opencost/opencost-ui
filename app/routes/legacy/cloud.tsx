@@ -66,7 +66,7 @@ const CloudCosts = () => {
     if (aggregationName === "")
       console.warn(`unknown aggregation: ${aggregateBy}`);
     let str = `Cumulative cost for ${windowName} by ${aggregationName}`;
-    if (!costMetric) str = `${str} amoritizedNetCost`;
+    if (!costMetric) str = `${str} amortizedNetCost`;
     return str;
   }
 

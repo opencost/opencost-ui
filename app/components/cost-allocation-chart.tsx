@@ -182,7 +182,7 @@ export interface CostAllocationChartProps {
 
 export default function CostAllocationChart({
   title = "Cost Allocation",
-  description = "Cost breakdown by cluster, namespace, pod, or other dimension",
+  description = "Cost breakdown by cluster, namespace, pod, or other dimensions",
   window: windowProp,
   aggregateBy: aggregateByProp,
   accumulate: accumulateProp,

@@ -7,19 +7,35 @@ vi.mock("./api-client", () => ({ default: { get } }));
 
 const filters = [{ property: "provider", value: "aws" }];
 
-// One cloudCosts set per day, with two services and two cost metrics each.
+// One cloudCosts set per day, with every cost metric the UI can request.
+// Each metric uses a different magnitude so a wrong lookup cannot pass.
 const sets = [
   {
     window: { start: "2026-01-01T00:00:00Z" },
     cloudCosts: {
-      ec2: { netCost: { cost: 1 }, amortizedNetCost: { cost: 10 } },
-      s3: { netCost: { cost: 3 }, amortizedNetCost: { cost: 20 } },
+      ec2: {
+        netCost: { cost: 1 },
+        amortizedNetCost: { cost: 10 },
+        listCost: { cost: 100 },
+        invoicedCost: { cost: 1000 },
+      },
+      s3: {
+        netCost: { cost: 3 },
+        amortizedNetCost: { cost: 20 },
+        listCost: { cost: 200 },
+        invoicedCost: { cost: 2000 },
+      },
     },
   },
   {
     window: { start: "2026-01-02T00:00:00Z" },
     cloudCosts: {
-      ec2: { netCost: { cost: 5 }, amortizedNetCost: { cost: 50 } },
+      ec2: {
+        netCost: { cost: 5 },
+        amortizedNetCost: { cost: 50 },
+        listCost: { cost: 500 },
+        invoicedCost: { cost: 5000 },
+      },
     },
   },
 ];
@@ -52,33 +68,44 @@ describe("CloudCostDayTotalsService", () => {
     });
   });
 
-  it("sums the costs of all services for each day using the chosen metric", async () => {
-    const result = await service.fetchCloudCostData(
-      "7d",
-      "item",
-      "NetCost",
-      filters,
-    );
-    expect(result).toEqual({
-      data: [
-        { date: "2026-01-01T00:00:00Z", cost: 4 },
-        { date: "2026-01-02T00:00:00Z", cost: 5 },
-      ],
-    });
-  });
+  it.each<[string, number[]]>([
+    ["NetCost", [4, 5]],
+    ["AmortizedNetCost", [30, 50]],
+    ["ListCost", [300, 500]],
+    ["InvoicedCost", [3000, 5000]],
+  ])(
+    "sums the costs of all services for each day using %s",
+    async (metric, [day1, day2]) => {
+      const result = await service.fetchCloudCostData(
+        "7d",
+        "item",
+        metric,
+        filters,
+      );
+      expect(result).toEqual({
+        data: [
+          { date: "2026-01-01T00:00:00Z", cost: day1 },
+          { date: "2026-01-02T00:00:00Z", cost: day2 },
+        ],
+      });
+    },
+  );
 
-  it("falls back to amortizedNetCost when the cost metric is not recognised", async () => {
-    const result = await service.fetchCloudCostData(
-      "7d",
-      "item",
-      "SomethingElse",
-      filters,
-    );
-    expect(result).toEqual({
-      data: [
-        { date: "2026-01-01T00:00:00Z", cost: 30 },
-        { date: "2026-01-02T00:00:00Z", cost: 50 },
-      ],
-    });
-  });
+  it.each(["AmortizedCost", "SomethingElse"])(
+    "falls back to amortizedNetCost when the cost metric is %s",
+    async (metric) => {
+      const result = await service.fetchCloudCostData(
+        "7d",
+        "item",
+        metric,
+        filters,
+      );
+      expect(result).toEqual({
+        data: [
+          { date: "2026-01-01T00:00:00Z", cost: 30 },
+          { date: "2026-01-02T00:00:00Z", cost: 50 },
+        ],
+      });
+    },
+  );
 });

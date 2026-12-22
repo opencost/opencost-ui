@@ -13,6 +13,7 @@ import AssetsVisualization from "./assets-visualization";
 import InferenceCostWidget from "./inference-cost-widget";
 import InferenceCostPerMillionWidget from "./inference-cost-per-million-widget";
 import InferenceIdleWidget from "./inference-idle-widget";
+import GpuUtilizationWidget from "./gpu-utilization-widget";
 import WidgetCard from "./widget-card";
 import { AllocationFiltersProvider } from "./allocation-filters-context";
 import { encodeSharePayload } from "~/lib/share-encoding";
@@ -78,6 +79,12 @@ function WidgetRenderer({
       return (
         <WidgetCard>
           <InferenceIdleWidget title={widget.title} />
+        </WidgetCard>
+      );
+    case "gpu-utilization":
+      return (
+        <WidgetCard>
+          <GpuUtilizationWidget title={widget.title} />
         </WidgetCard>
       );
     case "cost-allocation-table":

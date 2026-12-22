@@ -54,6 +54,11 @@ const WIDGET_TYPES = [
     label: "AI Inference Idle Cost",
     description: "Models ranked by idle + shared cost, as a share of allocated cost",
   },
+  {
+    value: "gpu-utilization",
+    label: "GPU Usage & Efficiency",
+    description: "GPU cost, usage, and efficiency by cluster, namespace, or workload",
+  },
 ];
 
 interface DashboardBuilderProps {

@@ -27,7 +27,6 @@ import {
   INFERENCE_ACCUMULATE_OPTIONS,
   INFERENCE_COST_BASIS_OPTIONS,
   INFERENCE_METRIC_OPTIONS,
-  OTHER_KEY,
   buildInferenceChartData,
   buildStepLabels,
   buildTrendTooltipHTML,
@@ -41,8 +40,8 @@ import { primary, browns } from "~/constants/colors";
 function buildColorScale(points: ChartPoint[]): Record<string, string> {
   const scale: Record<string, string> = {};
   let i = 0;
-  for (const key of new Set(points.map((p) => p.key))) {
-    scale[key] = key === OTHER_KEY ? browns[0] : primary[i++ % primary.length];
+  for (const { key, isRemainder } of new Map(points.map((p) => [p.key, p])).values()) {
+    scale[key] = isRemainder ? browns[0] : primary[i++ % primary.length];
   }
   return scale;
 }

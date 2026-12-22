@@ -195,6 +195,24 @@ describe("InferenceCostWidget", () => {
     expect(scale.other).not.toBe(scale.gemma);
   });
 
+  it("shows separate colors and tooltip entries for model other and the grouped remainder", async () => {
+    fetchTimeseries.mockResolvedValueOnce({
+      ...series,
+      inferenceCostSets: [
+        set({ other: ic({ totalCost: 10 }), smaller: ic({ totalCost: 2 }) }, "2026-10-19T00:00:00Z"),
+      ],
+    });
+    render(<InferenceCostWidget topN={1} />);
+    await screen.findByTestId("StackedBarChart");
+    const { data, options } = lastProps.StackedBarChart;
+    const { scale } = options.color;
+    expect(Object.keys(scale)).toEqual(["other", "other (grouped)"]);
+    expect(scale.other).not.toBe(scale["other (grouped)"]);
+    const tooltip = options.tooltip.customHTML(data, "");
+    expect(tooltip).toContain("other: $10.00");
+    expect(tooltip).toContain("other (grouped): $2.00");
+  });
+
   it("shows an empty state when nothing has cost", async () => {
     fetchTimeseries.mockResolvedValueOnce({ ...series, inferenceCostSets: [] });
     render(<InferenceCostWidget />);

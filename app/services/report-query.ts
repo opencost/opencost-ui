@@ -4,7 +4,8 @@ import AssetsService from "~/services/assets";
 import CloudCostService from "~/services/cloud-cost";
 import ExternalCostsService from "~/services/external-costs";
 import { parseReportWindowRange } from "~/lib/report-window-range";
-import { parseFilters, rangeToCumulative, toCurrency } from "~/lib/legacy-util";
+import { rangeToCumulative, toCurrency } from "~/lib/legacy-util";
+import { buildReportFilter } from "~/lib/report-filters";
 import type { Asset } from "~/lib/assets-api";
 import type {
   AllocationMeasure,
@@ -391,7 +392,10 @@ export async function runAllocationReport(
     accumulate: query.accumulate,
     includeIdle: query.includeIdle,
     metrics,
-    filters: query.filters.length > 0 ? parseFilters(query.filters) : undefined,
+    filters:
+      query.filters.length > 0
+        ? buildReportFilter("allocation", query.filters)
+        : undefined,
   });
 
   const rawSetsAll = Array.isArray(response?.data)

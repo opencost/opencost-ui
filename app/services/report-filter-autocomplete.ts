@@ -1,5 +1,5 @@
 import client from "~/services/api-client";
-import { parseFilters } from "~/lib/legacy-util";
+import { buildReportFilter, toBackendField } from "~/lib/report-filters";
 import type { ReportFilterRule, ReportLayer } from "~/types/report";
 
 const ENDPOINTS: Partial<Record<ReportLayer, string>> = {
@@ -9,13 +9,6 @@ const ENDPOINTS: Partial<Record<ReportLayer, string>> = {
 };
 
 const ALIASES: Partial<Record<ReportLayer, Record<string, string>>> = {
-  allocation: {
-    controller: "controllerName",
-    deployment: "controllerKind",
-    statefulset: "controllerKind",
-    daemonset: "controllerKind",
-    job: "controllerKind",
-  },
   infraAssets: {
     assetType: "type",
   },
@@ -37,6 +30,7 @@ const ALLOWED: Partial<Record<ReportLayer, Set<string>>> = {
     "provider",
     "service",
     "category",
+    "providerID",
   ]),
   infraAssets: new Set([
     "type",
@@ -48,15 +42,25 @@ const ALLOWED: Partial<Record<ReportLayer, Set<string>>> = {
   ]),
 };
 
-function resolveField(layer: ReportLayer, property: string): string | null {
+function resolveField(
+  layer: ReportLayer,
+  property: string,
+): { apiField: string; controllerKind?: string } | null {
   if (!(layer in ENDPOINTS)) return null;
 
+  if (layer === "allocation" && property.startsWith("label:")) {
+    // Label keys are stored Prometheus-sanitized. The backend sanitizes the
+    // keys in a filter, but not the one in an autocomplete field.
+    const key = property.slice("label:".length);
+    return { apiField: `label:${key.replace(/[^a-zA-Z0-9_]/g, "_")}` };
+  }
   if (property.startsWith("label:") || property.startsWith("namespacelabel:")) {
-    return property;
+    return { apiField: property };
   }
 
-  const apiField = ALIASES[layer]?.[property] ?? property;
-  return ALLOWED[layer]?.has(apiField) ? apiField : null;
+  const { name, controllerKind } = toBackendField(layer, property);
+  const apiField = ALIASES[layer]?.[name] ?? name;
+  return ALLOWED[layer]?.has(apiField) ? { apiField, controllerKind } : null;
 }
 
 export function supportsReportFilterAutocomplete(
@@ -88,8 +92,9 @@ export async function fetchReportFilterAutocomplete(options: {
   excludeFilterIndex?: number;
 }): Promise<string[]> {
   const endpoint = ENDPOINTS[options.layer];
-  const apiField = resolveField(options.layer, options.field);
-  if (!endpoint || !apiField) return [];
+  const resolved = resolveField(options.layer, options.field);
+  if (!endpoint || !resolved) return [];
+  const { apiField, controllerKind } = resolved;
 
   const scopedFilters = (options.filters ?? []).filter(
     (rule, index) =>
@@ -104,7 +109,11 @@ export async function fetchReportFilterAutocomplete(options: {
   const search = options.search?.trim();
   if (search) params.search = search;
 
-  const filter = parseFilters(scopedFilters);
+  // Only suggest names that the report would find under this kind.
+  if (controllerKind) {
+    scopedFilters.push({ property: "controllerKind", value: controllerKind });
+  }
+  const filter = buildReportFilter(options.layer, scopedFilters);
   if (filter) params.filter = filter;
 
   const { data } = await client.get(endpoint, { params });

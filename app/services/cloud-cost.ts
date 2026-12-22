@@ -1,4 +1,5 @@
-import { formatSampleItemsForGraph, parseFilters } from "~/lib/legacy-util";
+import { formatSampleItemsForGraph } from "~/lib/legacy-util";
+import { buildReportFilter } from "~/lib/report-filters";
 import client from "./api-client";
 
 const CACHE_TTL_MS = 30_000;
@@ -72,13 +73,17 @@ class CloudCostService {
       aggregate,
       costMetric,
       accumulate,
-      filter: parseFilters(filters),
+      filter: buildReportFilter("cloudCost", filters),
       limit: 1000,
     };
 
     if (aggregate.includes("item")) {
       const resp = await client.get("/cloudCost", {
-        params: { window, costMetric, filter: parseFilters(filters) },
+        params: {
+          window,
+          costMetric,
+          filter: buildReportFilter("cloudCost", filters),
+        },
       });
       return formatSampleItemsForGraph({ data: resp.data.data, costMetric });
     }

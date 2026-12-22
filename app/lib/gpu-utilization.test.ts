@@ -153,7 +153,11 @@ describe("allocationGroupKey", () => {
     expect(allocationGroupKey(item, "namespace")).toBe("ml");
     expect(allocationGroupKey(item, "label:app")).toBe("llm");
     expect(allocationGroupKey(item, "deployment")).toBe("trainer");
+    expect(allocationGroupKey(item, "controller")).toBe("deployment:trainer");
     expect(allocationGroupKey(item, "statefulset")).toBeNull();
+    expect(
+      allocationGroupKey(alloc({ name: "job:trainer" }), "controller"),
+    ).toBe("job:trainer");
     expect(
       allocationGroupKey(
         alloc({ name: "svc", properties: { services: ["frontend"] } }),
@@ -257,6 +261,142 @@ describe("buildGpuUtilization", () => {
     expect(result.rows[0].gpuUsageAverage).toBe(0.8);
     expect(result.rows[0].hasUsageData).toBe(true);
     expect(result.rows[0].gpuEfficiency).toBe(0.8);
+  });
+
+  it("ignores request averages from windows that have no usage telemetry", () => {
+    const result = buildGpuUtilization([
+      {
+        train: alloc({
+          name: "train",
+          minutes: 60,
+          gpuCost: 4,
+          gpuHours: 1,
+          gpuAllocation: { gpuUsageAverage: null, gpuRequestAverage: 4 },
+        }),
+      },
+      {
+        train: alloc({
+          name: "train",
+          minutes: 60,
+          gpuCost: 4,
+          gpuHours: 1,
+          gpuAllocation: { gpuUsageAverage: 0.8, gpuRequestAverage: 1 },
+        }),
+      },
+    ]);
+
+    expect(result.rows[0].gpuUsageAverage).toBe(0.8);
+    expect(result.rows[0].gpuRequestAverage).toBe(1);
+    expect(result.rows[0].gpuEfficiency).toBeCloseTo(0.8);
+  });
+
+  it("keeps Deployment and Job controllers with the same name as separate rows", () => {
+    const result = buildGpuUtilization(
+      {
+        data: [
+          {
+            "deployment:trainer/main": alloc({
+              name: "deployment:trainer/main",
+              gpuCost: 4,
+              gpuHours: 1,
+              properties: {
+                controller: "trainer",
+                controllerKind: "deployment",
+                container: "main",
+              },
+            }),
+            "job:trainer/main": alloc({
+              name: "job:trainer/main",
+              gpuCost: 6,
+              gpuHours: 1,
+              properties: {
+                controller: "trainer",
+                controllerKind: "job",
+                container: "main",
+              },
+            }),
+          },
+        ],
+      },
+      { groupBy: "controller" },
+    );
+
+    expect(result.rows.map((r) => r.name).sort()).toEqual([
+      "deployment:trainer",
+      "job:trainer",
+    ]);
+    expect(result.rows.find((r) => r.name === "deployment:trainer")?.gpuCost).toBe(4);
+    expect(result.rows.find((r) => r.name === "job:trainer")?.gpuCost).toBe(6);
+  });
+
+  it("counts concurrent GPUs from window duration rather than summed allocation minutes", () => {
+    const window = {
+      start: "2026-10-01T00:00:00Z",
+      end: "2026-10-01T01:00:00Z",
+    };
+    const result = buildGpuUtilization({
+      data: [
+        {
+          a: alloc({
+            name: "train",
+            minutes: 60,
+            gpuCost: 2,
+            gpuHours: 1,
+            gpuCount: 1,
+            window,
+          }),
+          b: alloc({
+            name: "train",
+            minutes: 60,
+            gpuCost: 2,
+            gpuHours: 1,
+            gpuCount: 1,
+            window,
+          }),
+        },
+      ],
+    });
+
+    expect(result.rows[0].gpuHours).toBe(2);
+    expect(result.rows[0].gpuCount).toBeCloseTo(2);
+  });
+
+  it("averages GPU count over partial runtime and windows where the workload is absent", () => {
+    const day1 = {
+      start: "2026-10-01T00:00:00Z",
+      end: "2026-10-01T01:00:00Z",
+    };
+    const day2 = {
+      start: "2026-10-02T00:00:00Z",
+      end: "2026-10-02T01:00:00Z",
+    };
+    const result = buildGpuUtilization([
+      {
+        train: alloc({
+          name: "train",
+          minutes: 30,
+          gpuCost: 1,
+          gpuHours: 0.5,
+          gpuCount: 1,
+          window: day1,
+        }),
+      },
+      {
+        other: alloc({
+          name: "other",
+          minutes: 60,
+          gpuCost: 1,
+          gpuHours: 1,
+          gpuCount: 1,
+          window: day2,
+        }),
+      },
+    ]);
+
+    const train = result.rows.find((r) => r.name === "train");
+    expect(train?.gpuHours).toBe(0.5);
+    // 0.5 GPU-hours over 2 elapsed hours.
+    expect(train?.gpuCount).toBeCloseTo(0.25);
   });
 
   it("keeps genuine 0% usage distinct from missing telemetry", () => {
@@ -417,7 +557,7 @@ describe("sortGpuRows and summarizeGpuUtilization", () => {
     expect(summary.averageEfficiency).toBeCloseTo(0.5);
     expect(summary.rowsWithUsage).toBe(2);
     expect(summary.rowsWithoutUsage).toBe(1);
-    expect(summary.peakUsage).toBe(0.8);
+    expect(summary.peakUsage).toBeNull();
     expect(sortGpuRows(rows, "gpuCost", "asc").map((r) => r.name)).toEqual(["a", "b", "c"]);
   });
 });

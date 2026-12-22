@@ -229,6 +229,63 @@ describe("GpuUtilizationWidget", () => {
     expect(screen.getByTestId("gpu-utilization-summary")).toHaveTextContent("€48.00");
   });
 
+  it("keeps the ranking horizontally scrollable so narrow cards do not clip columns", async () => {
+    fetchAllocation.mockResolvedValue(sampleResponse);
+    render(<GpuUtilizationWidget />);
+    const ranking = await screen.findByTestId("gpu-utilization-ranking");
+    expect(ranking).toHaveStyle({ overflowX: "auto" });
+    expect(ranking.firstElementChild).toHaveStyle({ minWidth: "36rem" });
+  });
+
+  it("keeps the summary visible when only idle GPU allocations are present", async () => {
+    fetchAllocation.mockResolvedValue({
+      data: [
+        {
+          __idle__: {
+            name: "__idle__",
+            minutes: 60,
+            gpuCost: 7,
+            gpuHours: 2,
+            gpuCount: 1,
+            window: {
+              start: "2026-10-01T00:00:00Z",
+              end: "2026-10-01T01:00:00Z",
+            },
+          },
+        },
+      ],
+    });
+    render(<GpuUtilizationWidget />);
+    const summary = await screen.findByTestId("gpu-utilization-summary");
+    expect(summary).toHaveTextContent("$7.00");
+    expect(summary).toHaveTextContent("2.00 h");
+    expect(screen.queryByTestId("gpu-utilization-ranking")).not.toBeInTheDocument();
+    expect(screen.queryByText("No GPU workloads in this window")).not.toBeInTheDocument();
+    expect(screen.getByText(/Idle GPUs add \$7.00/)).toBeInTheDocument();
+  });
+
+  it("shows peak usage as unavailable when max telemetry is missing", async () => {
+    fetchAllocation.mockResolvedValue({
+      data: [
+        {
+          train: gpuAlloc({
+            name: "train",
+            namespace: "ml",
+            gpuCost: 9,
+            usage: 0.4,
+            max: null,
+          }),
+        },
+      ],
+    });
+    render(<GpuUtilizationWidget />);
+    await screen.findByTestId("gpu-utilization-ranking");
+    expect(screen.getByTestId("gpu-utilization-summary")).toHaveTextContent("—");
+    expect(
+      screen.getByText(/Peak usage is — when the allocation response has no max metric/),
+    ).toBeInTheDocument();
+  });
+
   it("shows an empty state when the window has no GPU workloads", async () => {
     fetchAllocation.mockResolvedValue({
       data: [

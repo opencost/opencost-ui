@@ -44,6 +44,7 @@ export interface GpuAllocationProperties {
 export interface GpuAllocationLike {
   name?: string;
   minutes?: number | null;
+  window?: { start?: string; end?: string } | null;
   gpuCost?: number | null;
   gpuHours?: number | null;
   gpuCount?: number | null;
@@ -254,6 +255,13 @@ function propertyValue(alloc: GpuAllocationLike, groupBy: string): string | null
     return controller || null;
   }
 
+  if (groupBy === "controller") {
+    const kind = props.controllerKind?.trim();
+    const controller = props.controller?.trim();
+    if (kind && controller) return `${kind}:${controller}`;
+    return null;
+  }
+
   if (groupBy === "service") {
     const service = props.service?.trim() || props.services?.find((value) => value.trim());
     return service || null;
@@ -339,7 +347,8 @@ function addAllocation(acc: GpuAccumulator, alloc: GpuAllocationLike): void {
   }
 
   const request = readGpuRequestAverage(alloc);
-  if (request !== null) {
+  // Request is only meaningful for efficiency when the same window has usage.
+  if (request !== null && usage !== null) {
     const weight = minutes > 0 ? minutes : 1;
     acc.requestMinutes += request * weight;
     acc.requestWeight += weight;
@@ -351,17 +360,45 @@ function addAllocation(acc: GpuAccumulator, alloc: GpuAllocationLike): void {
   }
 }
 
-function finalizeRow(acc: GpuAccumulator): GpuUtilizationRow {
+function windowDurationMinutes(alloc: GpuAllocationLike): number | null {
+  const start = alloc.window?.start;
+  const end = alloc.window?.end;
+  if (start && end) {
+    const ms = Date.parse(end) - Date.parse(start);
+    if (Number.isFinite(ms) && ms > 0) return ms / 60000;
+  }
+  const minutes = readFiniteNumber(alloc.minutes);
+  return minutes !== null && minutes > 0 ? minutes : null;
+}
+
+function setDurationMinutes(allocs: GpuAllocationLike[]): number {
+  let duration = 0;
+  for (const alloc of allocs) {
+    const minutes = windowDurationMinutes(alloc);
+    if (minutes !== null && minutes > duration) duration = minutes;
+  }
+  return duration;
+}
+
+/**
+ * Average GPUs over the elapsed query range: GPU-hours divided by elapsed
+ * hours. Concurrent allocations in the same window add hours without adding
+ * duration, and windows where the workload is absent still count in the
+ * elapsed time.
+ */
+function averageGpuCount(gpuHours: number, elapsedMinutes: number, fallback: GpuAccumulator): number {
+  if (elapsedMinutes > 0) return gpuHours / (elapsedMinutes / 60);
+  if (fallback.minutes > 0) return fallback.gpuHours / (fallback.minutes / 60);
+  if (fallback.gpuCountWeight > 0) return fallback.gpuCountWeighted / fallback.gpuCountWeight;
+  return 0;
+}
+
+function finalizeRow(acc: GpuAccumulator, elapsedMinutes: number): GpuUtilizationRow {
   const gpuUsageAverage =
     acc.sawUsage && acc.usageWeight > 0 ? acc.usageMinutes / acc.usageWeight : null;
   const gpuRequestAverage =
     acc.requestWeight > 0 ? acc.requestMinutes / acc.requestWeight : null;
-  const gpuCount =
-    acc.minutes > 0
-      ? acc.gpuHours / (acc.minutes / 60)
-      : acc.gpuCountWeight > 0
-        ? acc.gpuCountWeighted / acc.gpuCountWeight
-        : 0;
+  const gpuCount = averageGpuCount(acc.gpuHours, elapsedMinutes, acc);
 
   return {
     name: acc.name,
@@ -409,7 +446,7 @@ export function summarizeGpuUtilization(
 ): GpuUtilizationSummary {
   const withUsage = rows.filter((row) => row.gpuEfficiency !== null);
   const peakCandidates = rows
-    .map((row) => row.gpuUsageMax ?? row.gpuUsageAverage)
+    .map((row) => row.gpuUsageMax)
     .filter((value): value is number => value !== null);
 
   const workloadCost = rows.reduce((sum, row) => sum + row.gpuCost, 0);
@@ -456,9 +493,12 @@ export function buildGpuUtilization(
   const { groupBy, sortBy = "gpuCost", direction = "desc" } = options;
   const groups = new Map<string, GpuAccumulator>();
   let idleAcc: GpuAccumulator | null = null;
+  let elapsedMinutes = 0;
 
   for (const set of extractAllocationSets(response)) {
-    for (const alloc of allocationsFromSet(set)) {
+    const allocs = allocationsFromSet(set);
+    elapsedMinutes += setDurationMinutes(allocs);
+    for (const alloc of allocs) {
       const rawName = alloc.name ?? "";
       if (isIdleAllocationName(rawName)) {
         if (!hasGpuWorkload(alloc) && readGpuUsageAverage(alloc) === null) continue;
@@ -479,11 +519,11 @@ export function buildGpuUtilization(
   }
 
   const rows = sortGpuRows(
-    [...groups.values()].map(finalizeRow),
+    [...groups.values()].map((acc) => finalizeRow(acc, elapsedMinutes)),
     sortBy,
     direction,
   );
-  const idle = idleAcc ? finalizeRow(idleAcc) : null;
+  const idle = idleAcc ? finalizeRow(idleAcc, elapsedMinutes) : null;
 
   return {
     rows,

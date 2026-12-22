@@ -47,6 +47,7 @@ export interface ChartPoint {
   group: string;
   key: string;
   value: number;
+  isRemainder?: true;
 }
 
 export const OTHER_KEY = "other";
@@ -156,6 +157,13 @@ export function buildInferenceChartData(
       .map(([k]) => k),
   );
   const additive = isAdditiveMetric(metric);
+  let remainderKey = OTHER_KEY;
+  if (top.has(remainderKey)) {
+    remainderKey = "other (grouped)";
+    for (let index = 2; top.has(remainderKey); index++) {
+      remainderKey = `other (grouped ${index})`;
+    }
+  }
 
   const points: ChartPoint[] = [];
   for (const set of sets) {
@@ -169,7 +177,9 @@ export function buildInferenceChartData(
         other += value;
       }
     }
-    if (other > 0) points.push({ group, key: OTHER_KEY, value: other });
+    if (other > 0) {
+      points.push({ group, key: remainderKey, value: other, isRemainder: true });
+    }
   }
   return points;
 }

@@ -111,6 +111,43 @@ describe("buildInferenceChartData", () => {
     expect(pts).toHaveLength(11);
   });
 
+  it("keeps a model named other distinct from the grouped remainder across steps", () => {
+    const pts = buildInferenceChartData(
+      {
+        window: range.window,
+        inferenceCostSets: [
+          set({ other: ic({ totalCost: 10 }), smaller: ic({ totalCost: 2 }) }, "2026-10-19T00:00:00Z"),
+          set({ smaller: ic({ totalCost: 1 }) }, "2026-10-20T00:00:00Z"),
+        ],
+      },
+      "totalCost",
+      1,
+    );
+    expect(pts).toEqual([
+      { group: "10/19", key: "other", value: 10 },
+      { group: "10/19", key: "other (grouped)", value: 2, isRemainder: true },
+      { group: "10/20", key: "other (grouped)", value: 1, isRemainder: true },
+    ]);
+  });
+
+  it("chooses an unused remainder label even when both default names are models", () => {
+    const pts = buildInferenceChartData(
+      {
+        window: range.window,
+        inferenceCostSets: [
+          set({
+            other: ic({ totalCost: 6 }),
+            "other (grouped)": ic({ totalCost: 4 }),
+            smaller: ic({ totalCost: 1 }),
+          }),
+        ],
+      },
+      "totalCost",
+      2,
+    );
+    expect(pts.map((p) => p.key)).toEqual(["other", "other (grouped)", "other (grouped 2)"]);
+  });
+
   it("ranks by tokens when charting tokens", () => {
     const pts = buildInferenceChartData(range, "totalTokens", 1);
     expect([...new Set(pts.map((p) => p.key))]).toEqual(["g", OTHER_KEY]);

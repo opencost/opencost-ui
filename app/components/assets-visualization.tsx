@@ -39,6 +39,15 @@ function formatRamGb(ramBytes: number): string {
   return `${gb >= 10 ? Math.round(gb) : Math.round(gb * 10) / 10} GB`;
 }
 
+/** e.g. "16 vCPU · 64 GB · 1 GPU", leaving out anything the asset doesn't have. */
+function formatCapacity(asset: Asset): string {
+  const parts: string[] = [];
+  if (asset.cpuCores > 0) parts.push(`${asset.cpuCores} vCPU`);
+  if (asset.ramBytes > 0) parts.push(formatRamGb(asset.ramBytes));
+  if (asset.gpuCount) parts.push(`${Math.round(asset.gpuCount * 100) / 100} GPU`);
+  return parts.join(" · ");
+}
+
 export default function AssetsVisualization() {
   const [showFilters, setShowFilters] = useState(false);
   const [chartMode, setChartMode] = useState<ChartMode>("bar");
@@ -220,13 +229,7 @@ export default function AssetsVisualization() {
             {asset.ip && <span title="Internal / node IP">{asset.ip}</span>}
             <span>{asset.cluster}</span>
             <span>{asset.region}</span>
-            {(asset.cpuCores > 0 || asset.ramBytes > 0) && (
-              <span>
-                {asset.cpuCores > 0 ? `${asset.cpuCores} vCPU` : ""}
-                {asset.cpuCores > 0 && asset.ramBytes > 0 ? " · " : ""}
-                {asset.ramBytes > 0 ? formatRamGb(asset.ramBytes) : ""}
-              </span>
-            )}
+            {formatCapacity(asset) && <span>{formatCapacity(asset)}</span>}
             {asset.nodeType && (
               <span className="truncate max-w-[200px]" title={asset.nodeType}>
                 {asset.nodeType}
@@ -265,6 +268,8 @@ export default function AssetsVisualization() {
         "RAM Cost",
         "Total Cost",
         "Carbon (kg CO2e)",
+        "GPU Count",
+        "GPU Cost",
       ].join(","),
       ...sortedAssets.map((a) =>
         [
@@ -282,6 +287,8 @@ export default function AssetsVisualization() {
           a.ramCost.toFixed(4),
           a.totalCost.toFixed(4),
           a.carbonEmissions.toFixed(4),
+          a.gpuCount === undefined ? "" : String(a.gpuCount),
+          a.gpuCost === undefined ? "" : a.gpuCost.toFixed(4),
         ].join(","),
       ),
     ].join("\n");

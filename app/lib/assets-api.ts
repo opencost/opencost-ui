@@ -12,6 +12,9 @@ export interface Asset {
   cpuCoreHours: number;
   cpuCost: number;
   ramCost: number;
+  /** Average GPUs over the window, so it can be fractional. Undefined when not reported. */
+  gpuCount?: number;
+  gpuCost?: number;
   totalCost: number;
   cpuUtilization: number | null;
   ramUtilization: number | null;
@@ -106,6 +109,8 @@ export function parseAssetsResponse(response: {
         cpuCoreHours: asset.cpuCoreHours || 0,
         cpuCost: asset.cpuCost || 0,
         ramCost: asset.ramCost || 0,
+        gpuCount: asset.gpuCount ?? undefined,
+        gpuCost: asset.gpuCost ?? undefined,
         totalCost: asset.totalCost,
         cpuUtilization,
         ramUtilization,

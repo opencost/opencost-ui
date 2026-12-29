@@ -16,6 +16,7 @@ import { ChartTypeToggle, type ChartMode } from "./chart-type-toggle";
 import { Download } from "@carbon/icons-react";
 import "@carbon/charts-react/styles.css";
 import { type Asset } from "~/lib/assets-api";
+import { csvRow } from "~/lib/csv";
 import AssetsService from "~/services/assets";
 import { useAppTheme } from "~/components/theme-context";
 import {
@@ -267,7 +268,7 @@ export default function AssetsVisualization() {
         "Carbon (kg CO2e)",
       ].join(","),
       ...sortedAssets.map((a) =>
-        [
+        csvRow([
           a.name,
           a.ip ?? "",
           a.nodeType ?? "",
@@ -282,7 +283,7 @@ export default function AssetsVisualization() {
           a.ramCost.toFixed(4),
           a.totalCost.toFixed(4),
           a.carbonEmissions.toFixed(4),
-        ].join(","),
+        ]),
       ),
     ].join("\n");
     const blob = new Blob([csv], { type: "text/csv" });

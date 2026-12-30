@@ -17,6 +17,7 @@ import { useDashboard } from "~/components/dashboard-context";
 import { useReport } from "~/components/report-context";
 import { useTutorialWizardOptional } from "~/components/tutorial-wizard-context";
 import { useAppTheme } from "~/components/theme-context";
+import { appAssetPath, appUrl } from "~/lib/path";
 
 interface DashboardAppShellProps {
   children: ReactNode;
@@ -232,7 +233,7 @@ export default function DashboardAppShell({
       } else if (e.key === "Enter" && selectedIdx >= 0) {
         const entry = displayEntries[selectedIdx];
         if (entry?.href) {
-          window.location.href = entry.href;
+          window.location.href = appUrl(entry.href);
           setIsSearchOpen(false);
         }
       }
@@ -286,7 +287,7 @@ export default function DashboardAppShell({
               </div>
             ) : (
               <img
-                src="/logo.png"
+                src={appAssetPath("logo.png")}
                 alt="OpenCost"
                 className="h-5 w-auto"
                 style={{

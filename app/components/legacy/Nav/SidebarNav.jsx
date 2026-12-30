@@ -3,9 +3,9 @@ import { Drawer, List } from "@mui/material";
 
 import { NavItem } from "./NavItem";
 import { BarChart, Cloud } from "@mui/icons-material";
+import { appAssetPath } from "~/lib/path";
 
-const basename = import.meta.env.BASE_URL;
-const logo = `${basename}logo.png`;
+const logo = appAssetPath("logo.png");
 
 const DRAWER_WIDTH = 200;
 

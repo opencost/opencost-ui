@@ -6,6 +6,7 @@ import CreateReportModal from "~/components/create-report-modal";
 import DashboardAppShell from "~/components/dashboard-app-shell";
 import ReportListTable from "~/components/report-list-table";
 import { decodeSharePayload, encodeSharePayload } from "~/lib/share-encoding";
+import { appUrl } from "~/lib/path";
 import { useReport } from "~/components/report-context";
 import { normalizeReportQuery, type Report } from "~/types/report";
 
@@ -164,7 +165,7 @@ export default function ReportsListPage() {
       query: report.query,
     };
     const encoded = encodeSharePayload(payload);
-    const shareUrl = `${window.location.origin}/reports?share=${encoded}`;
+    const shareUrl = appUrl(`reports?share=${encoded}`);
 
     try {
       await navigator.clipboard.writeText(shareUrl);

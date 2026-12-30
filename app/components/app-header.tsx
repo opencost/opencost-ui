@@ -6,6 +6,7 @@ import {
 } from "@carbon/react";
 import { Asleep, Light } from "@carbon/icons-react";
 import { useAppTheme } from "~/components/theme-context";
+import { appAssetPath, appPath } from "~/lib/path";
 
 interface AppHeaderProps {
   children?: React.ReactNode;
@@ -17,8 +18,8 @@ export default function AppHeader({ children }: AppHeaderProps) {
 
   return (
     <Header aria-label="OpenCost Platform">
-      <HeaderName href="/" prefix="">
-        <img src={`${import.meta.env.BASE_URL}logo.png`} alt="OpenCost" className="h-6" />
+      <HeaderName href={appPath()} prefix="">
+        <img src={appAssetPath("logo.png")} alt="OpenCost" className="h-6" />
       </HeaderName>
       <HeaderGlobalBar>
         {children}

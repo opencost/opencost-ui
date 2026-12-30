@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAppTheme } from "~/components/theme-context";
+import { useSettings } from "~/components/settings-context";
 import {
   Tabs,
   TabList,
@@ -41,6 +42,7 @@ function buildChartData(timeseriesData: any[]): ChartPoint[] {
   if (!Array.isArray(timeseriesData)) return [];
   const points: ChartPoint[] = [];
   for (const entry of timeseriesData) {
+    if (!entry) continue;
     const date = entry.window?.start
       ? new Date(entry.window.start).toLocaleDateString("en-US", {
           month: "2-digit",
@@ -52,6 +54,7 @@ function buildChartData(timeseriesData: any[]): ChartPoint[] {
         string,
         any,
       ][]) {
+        if (!item) continue;
         points.push({
           group: date,
           key: name,
@@ -63,15 +66,21 @@ function buildChartData(timeseriesData: any[]): ChartPoint[] {
   return points;
 }
 
-function buildTableData(tableData: any[]): ExternalCostTableRow[] {
+function buildTableData(
+  tableData: any[],
+  currency: string,
+): ExternalCostTableRow[] {
   if (!Array.isArray(tableData)) return [];
-  return tableData.slice(0, 20).map((item, i) => ({
-    id: String(i),
-    name: item.name ?? item.resourceName ?? "—",
-    cost: toCurrency(item.blendedCost ?? item.cost ?? 0, "USD", 2),
-    domain: item.domain ?? "—",
-    status: "Billed",
-  }));
+  return tableData
+    .filter(Boolean)
+    .slice(0, 20)
+    .map((item, i) => ({
+      id: String(i),
+      name: item.name ?? item.resourceName ?? "—",
+      cost: toCurrency(item.blendedCost ?? item.cost ?? 0, currency, 2),
+      domain: item.domain ?? "—",
+      status: "Billed",
+    }));
 }
 
 const headers = [
@@ -83,11 +92,19 @@ const headers = [
 
 export default function ExternalServicesChartWidget({
   window = "7d",
+  currency: currencyProp,
 }: {
   window?: string;
+  currency?: string;
 }) {
+  const { defaultCurrency } = useSettings();
+  const currency = currencyProp ?? defaultCurrency;
   const [chartData, setChartData] = useState<ChartPoint[]>([]);
-  const [tableData, setTableData] = useState<ExternalCostTableRow[]>([]);
+  const [rawTableData, setRawTableData] = useState<any[]>([]);
+  const tableData = useMemo(
+    () => buildTableData(rawTableData, currency),
+    [rawTableData, currency],
+  );
   const [loading, setLoading] = useState(true);
   const { theme } = useAppTheme();
   const chartOptions = {
@@ -129,7 +146,7 @@ export default function ExternalServicesChartWidget({
           if (timeseries.status === "fulfilled")
             setChartData(buildChartData(timeseries.value ?? []));
           if (totals.status === "fulfilled")
-            setTableData(buildTableData(totals.value ?? []));
+            setRawTableData(Array.isArray(totals.value) ? totals.value : []);
         }
       } catch {
         // leave empty

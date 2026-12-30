@@ -202,6 +202,20 @@ function combinedMeasureValue(item: unknown, measures: AllocationMeasure[]): num
   );
 }
 
+function reportSeriesKeys(aggregateTotals: Map<string, number>) {
+  const topKeys = [...aggregateTotals.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([name]) => name);
+
+  // Report charts use the display name as the data key, including for the remainder.
+  let otherKey = "Other";
+  for (let n = 1; topKeys.includes(otherKey); n++) {
+    otherKey = n === 1 ? "Other (grouped)" : `Other (grouped ${n})`;
+  }
+  return { topKeys, otherKey };
+}
+
 function buildTimeSeries(
   rawSets: any[],
   measures: AllocationMeasure[],
@@ -220,10 +234,7 @@ function buildTimeSeries(
     });
   });
 
-  const topKeys = [...aggregateTotals.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 8)
-    .map(([name]) => name);
+  const { topKeys, otherKey } = reportSeriesKeys(aggregateTotals);
 
   const points = rawSets.map((set, index) => {
     const items = Object.values(set ?? {}) as any[];
@@ -245,7 +256,7 @@ function buildTimeSeries(
     }
     const values: Record<string, number> = {};
     for (const key of topKeys) values[key] = 0;
-    values.Other = 0;
+    values[otherKey] = 0;
 
     items.forEach((item) => {
       const name = String(item?.name ?? "Unknown");
@@ -253,7 +264,7 @@ function buildTimeSeries(
       if (topKeys.includes(name)) {
         values[name] += measureValue;
       } else {
-        values.Other += measureValue;
+        values[otherKey] += measureValue;
       }
     });
 
@@ -264,7 +275,7 @@ function buildTimeSeries(
   });
 
   return {
-    seriesKeys: topKeys.length > 0 ? [...topKeys, "Other"] : [],
+    seriesKeys: topKeys.length > 0 ? [...topKeys, otherKey] : [],
     points,
   };
 }
@@ -287,22 +298,19 @@ function buildCloudCostTimeSeries(
     });
   });
 
-  const topKeys = [...aggregateTotals.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 8)
-    .map(([name]) => name);
+  const { topKeys, otherKey } = reportSeriesKeys(aggregateTotals);
 
   const points = rawGraphData.map((entry, index) => {
     const values: Record<string, number> = {};
     for (const key of topKeys) values[key] = 0;
-    values.Other = 0;
+    values[otherKey] = 0;
     const items = Array.isArray(entry?.items) ? entry.items : [];
 
     items.forEach((item: any) => {
       const name = String(item?.name ?? "Unknown");
       const value = Number(item?.value ?? item?.cost ?? 0);
       if (topKeys.includes(name)) values[name] += value;
-      else values.Other += value;
+      else values[otherKey] += value;
     });
 
     const labelSource =
@@ -314,7 +322,7 @@ function buildCloudCostTimeSeries(
   });
 
   return {
-    seriesKeys: topKeys.length > 0 ? [...topKeys, "Other"] : [],
+    seriesKeys: topKeys.length > 0 ? [...topKeys, otherKey] : [],
     points,
   };
 }
@@ -346,22 +354,19 @@ function buildExternalCostTimeSeries(
     });
   });
 
-  const topKeys = [...aggregateTotals.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 8)
-    .map(([name]) => name);
+  const { topKeys, otherKey } = reportSeriesKeys(aggregateTotals);
 
   const points = rawTimeseries.map((entry, index) => {
     const rows = Array.isArray(entry?.customCosts) ? entry.customCosts : [];
     const values: Record<string, number> = {};
     for (const key of topKeys) values[key] = 0;
-    values.Other = 0;
+    values[otherKey] = 0;
 
     rows.forEach((row: any) => {
       const name = String(row?.[keyField] ?? "Unallocated");
       const value = Number(row?.cost ?? 0);
       if (topKeys.includes(name)) values[name] += value;
-      else values.Other += value;
+      else values[otherKey] += value;
     });
 
     const labelSource =
@@ -373,7 +378,7 @@ function buildExternalCostTimeSeries(
   });
 
   return {
-    seriesKeys: topKeys.length > 0 ? [...topKeys, "Other"] : [],
+    seriesKeys: topKeys.length > 0 ? [...topKeys, otherKey] : [],
     points,
   };
 }

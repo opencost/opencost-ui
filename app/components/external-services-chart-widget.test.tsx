@@ -53,31 +53,29 @@ afterEach(() => {
 describe("ExternalServicesChartWidget", () => {
   it("formats table costs using defaultCurrency from settings instead of hardcoding USD", async () => {
     mockUseSettings.mockReturnValue({ defaultCurrency: "EUR" });
-    fetchGraph.mockResolvedValue([]);
-    fetchTable.mockResolvedValue([
-      { name: "s3.amazonaws.com", blendedCost: 12.5, domain: "aws" },
-    ]);
+    fetchGraph.mockResolvedValue({ timeseries: [] });
+    fetchTable.mockResolvedValue({
+      customCosts: [{ resource_name: "s3.amazonaws.com", cost: 12.5, domain: "aws" }],
+    });
 
     render(<ExternalServicesChartWidget />);
 
     expect(await screen.findByText("€12.50")).toBeTruthy();
   });
 
-  it("ignores null timeseries entries and null cost items without crashing", async () => {
-    fetchGraph.mockResolvedValue([
-      null,
-      {
-        window: { start: "2026-12-01T00:00:00Z" },
-        externalCosts: {
-          s3: { blendedCost: 4 },
-          empty: null,
+  it("unwraps timeseries.customCosts and customCosts while ignoring null entries", async () => {
+    fetchGraph.mockResolvedValue({
+      timeseries: [
+        null,
+        {
+          window: { start: "2026-12-01T00:00:00Z" },
+          customCosts: [null, { domain: "aws", cost: 4 }],
         },
-      },
-    ]);
-    fetchTable.mockResolvedValue([
-      null,
-      { name: "s3", blendedCost: 4, domain: "aws" },
-    ]);
+      ],
+    });
+    fetchTable.mockResolvedValue({
+      customCosts: [null, { domain: "aws", cost: 4 }],
+    });
 
     render(<ExternalServicesChartWidget />);
 

@@ -38,10 +38,14 @@ interface ExternalCostTableRow {
   status: string;
 }
 
-function buildChartData(timeseriesData: any[]): ChartPoint[] {
-  if (!Array.isArray(timeseriesData)) return [];
+function buildChartData(timeseriesData: any): ChartPoint[] {
+  const entries = Array.isArray(timeseriesData?.timeseries)
+    ? timeseriesData.timeseries
+    : Array.isArray(timeseriesData)
+      ? timeseriesData
+      : [];
   const points: ChartPoint[] = [];
-  for (const entry of timeseriesData) {
+  for (const entry of entries) {
     if (!entry) continue;
     const date = entry.window?.start
       ? new Date(entry.window.start).toLocaleDateString("en-US", {
@@ -49,7 +53,18 @@ function buildChartData(timeseriesData: any[]): ChartPoint[] {
           day: "2-digit",
         })
       : "?";
-    if (entry.externalCosts) {
+    if (Array.isArray(entry.customCosts)) {
+      for (const item of entry.customCosts) {
+        if (!item) continue;
+        points.push({
+          group: date,
+          key: String(
+            item.domain ?? item.resource_name ?? item.name ?? "Unallocated",
+          ),
+          value: Number(item.blendedCost ?? item.cost ?? 0),
+        });
+      }
+    } else if (entry.externalCosts) {
       for (const [name, item] of Object.entries(entry.externalCosts) as [
         string,
         any,
@@ -58,7 +73,7 @@ function buildChartData(timeseriesData: any[]): ChartPoint[] {
         points.push({
           group: date,
           key: name,
-          value: item.blendedCost ?? item.cost ?? 0,
+          value: Number(item.blendedCost ?? item.cost ?? 0),
         });
       }
     }
@@ -76,7 +91,7 @@ function buildTableData(
     .slice(0, 20)
     .map((item, i) => ({
       id: String(i),
-      name: item.name ?? item.resourceName ?? "—",
+      name: item.name ?? item.resourceName ?? item.resource_name ?? item.domain ?? "—",
       cost: toCurrency(item.blendedCost ?? item.cost ?? 0, currency, 2),
       domain: item.domain ?? "—",
       status: "Billed",
@@ -145,8 +160,14 @@ export default function ExternalServicesChartWidget({
         if (!cancelled) {
           if (timeseries.status === "fulfilled")
             setChartData(buildChartData(timeseries.value ?? []));
-          if (totals.status === "fulfilled")
-            setRawTableData(Array.isArray(totals.value) ? totals.value : []);
+          if (totals.status === "fulfilled") {
+            const rawTotals = Array.isArray(totals.value?.customCosts)
+              ? totals.value.customCosts
+              : Array.isArray(totals.value)
+                ? totals.value
+                : [];
+            setRawTableData(rawTotals);
+          }
         }
       } catch {
         // leave empty

@@ -3,6 +3,7 @@ import { CheckCircleOutlined, OpenInNew } from "@mui/icons-material";
 import DashboardAppShell from "~/components/dashboard-app-shell";
 import { useSettings } from "~/components/settings-context";
 import { currencyCodes } from "~/constants/currencyCodes";
+import { appAssetPath } from "~/lib/path";
 
 export function meta() {
   return [
@@ -121,7 +122,7 @@ export default function SettingsPage() {
             </div>
             <div className="px-5 py-5">
               <div className="flex items-center gap-3 mb-4">
-                <img src="/logo.png" alt="OpenCost" className="h-6 w-auto" />
+                <img src={appAssetPath("logo.png")} alt="OpenCost" className="h-6 w-auto" />
               </div>
               <p className="m-0 mb-4 text-xs" style={{ color: "var(--cds-text-secondary)" }}>
                 OpenCost is an open-source, vendor-neutral solution for measuring and allocating

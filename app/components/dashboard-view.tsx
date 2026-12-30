@@ -16,6 +16,7 @@ import InferenceIdleWidget from "./inference-idle-widget";
 import WidgetCard from "./widget-card";
 import { AllocationFiltersProvider } from "./allocation-filters-context";
 import { encodeSharePayload } from "~/lib/share-encoding";
+import { appUrl } from "~/lib/path";
 import type { Widget, Dashboard } from "./dashboard-context";
 
 function WidgetRenderer({
@@ -170,7 +171,7 @@ export default function DashboardView({
         ...dashboard,
         widgets: currentWidgets,
       });
-      const url = `${window.location.origin}/dashboards?share=${encoded}`;
+      const url = appUrl(`dashboards?share=${encoded}`);
       await navigator.clipboard.writeText(url);
       setShareToast("copied");
       setTimeout(() => setShareToast(null), 4000);

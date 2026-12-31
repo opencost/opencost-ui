@@ -129,6 +129,12 @@ export default function ReportFilterValueInput({
           setDraft(event.target.value);
           setOpen(true);
         }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && showList && !event.nativeEvent.isComposing) {
+            event.stopPropagation();
+            setOpen(false);
+          }
+        }}
         onFocus={() => setOpen(true)}
         placeholder={placeholder}
         aria-autocomplete={hasAutocomplete ? "list" : undefined}

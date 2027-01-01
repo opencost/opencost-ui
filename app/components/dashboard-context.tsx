@@ -243,7 +243,7 @@ function loadDashboardsFromStorage(): Dashboard[] {
       typeof window !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
     if (stored) {
       const parsed = JSON.parse(stored) as Dashboard[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed)) {
         return parsed.map((dashboard) => ({
           ...dashboard,
           createdAt: dashboard.createdAt ?? dashboard.updatedAt,

@@ -52,7 +52,7 @@ function loadReportsFromStorage(): Report[] {
       typeof window !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
     if (stored) {
       const parsed = JSON.parse(stored) as Report[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed)) {
         return parsed.map((report) => ({
           ...report,
           favorite: report.favorite ?? false,

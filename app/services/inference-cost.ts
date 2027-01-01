@@ -174,7 +174,9 @@ async function cachedGet<T>(
         const data = r.data?.data;
         // A 200 without the {code, data} envelope (proxy or SPA HTML
         // fallback, older backend) is an error, not an empty result.
-        if (data === undefined) throw new Error(`Unexpected response from ${path}: missing data`);
+        if (data === undefined || data === null) {
+          throw new Error(`Unexpected response from ${path}: missing data`);
+        }
         return data;
       });
     })

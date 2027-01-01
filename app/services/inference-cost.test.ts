@@ -91,6 +91,25 @@ describe("InferenceCostService", () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
+  it("rejects a null usage total and retries instead of caching it", async () => {
+    const svc = await loadService();
+    const usage = { ...query, costBasis: "usage" as const };
+    get.mockResolvedValueOnce({ data: { data: null } }).mockResolvedValueOnce({ data: { data: payload } });
+
+    await expect(svc.fetchTotal(usage)).rejects.toThrow("missing data");
+    await expect(svc.fetchTotal(usage)).resolves.toEqual(payload);
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects null timeseries data but accepts an empty series", async () => {
+    const svc = await loadService();
+    const empty = { inferenceCostSets: [] };
+    get.mockResolvedValueOnce({ data: { data: null } }).mockResolvedValueOnce({ data: { data: empty } });
+
+    await expect(svc.fetchTimeseries(query, "day")).rejects.toThrow("missing data");
+    await expect(svc.fetchTimeseries(query, "day")).resolves.toEqual(empty);
+  });
+
   describe("concurrency limit", () => {
     function pending() {
       const calls: { path: string; resolve: (v: unknown) => void; reject: (e: unknown) => void }[] = [];
